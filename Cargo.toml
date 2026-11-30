@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["hprg_core", "py_hprg"]
+members = ["hprg_core", "py_hprg", "test_hprg"]
 
 [workspace.package]
 version = "0.1.0"

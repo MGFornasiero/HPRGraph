@@ -1,0 +1,7 @@
+[package]
+name = "test_hprg"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+hprg_core = { path = "../hprg_core" }
