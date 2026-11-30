@@ -1,0 +1,13 @@
+[package]
+name = "py_hprg"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "py_hprg"
+crate-type = ["cdylib"]
+
+[dependencies]
+hprg_core = { path = "../hprg_core" }
+pyo3 = { version = "0.30.1", features = ["extension-module"] }
+

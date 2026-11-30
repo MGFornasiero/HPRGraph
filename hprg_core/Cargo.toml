@@ -1,0 +1,6 @@
+[package]
+name = "hprg_core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
