@@ -7,6 +7,8 @@ use std::collections::{
 use std::fmt;
 use std::time::Instant;
 
+use jiff::{Timestamp, ZonedDateTime, tz::TimeZone};
+
 use serde_json::{Map, Value};
 
 use anyhow::{anyhow, Result,bail, Context};
@@ -33,7 +35,7 @@ pub struct Edge {
     pub to: String,
     pub name: Option<String>,
     pub weight: Option<f64>,
-    pub timestamp: Option<chrono::DateTime<Utc>>,
+    pub timestamp: Option<ZonedDateTime>, 
     pub properties: Option<Properties>,
 }
 
@@ -42,6 +44,7 @@ pub type Edges = Vec<Edge>;
 
 #[derive(Debug, Clone, Default)]
 pub enum Direction {
+    #[default]
     Directed,
     Undirected,
 }
@@ -49,12 +52,14 @@ pub enum Direction {
 #[derive(Debug, Clone, Default)]
 pub enum Multiplicity{
     Single,
+    #[default]
     Multi
 }
 
 #[derive(Debug, Clone, Default)]
 pub enum TemporalMode {
-    Required, 
+    Required,
+    #[default]
     Optional, 
     Disabled,
 }

@@ -1,3 +1,234 @@
+use hprg_core::{
+    Node,
+    Edge,
+    Nodes,
+    Edges,
+};
+
 fn main() {
-    println!("Hello, world!");
+
+    // ---------------------------------------------------------------------
+    // TEST NODES
+    // ---------------------------------------------------------------------
+
+    let node1 = Node {
+        id: String::from("54321"),
+        name: Some(String::from("Tizio")),
+        properties: None,
+    };
+
+    let node2 = Node {
+        id: String::from("54322"),
+        name: Some(String::from("Caio")),
+        properties: None,
+    };
+
+    let node3 = Node {
+        id: String::from("54323"),
+        name: Some(String::from("Sempronio")),
+        properties: None,
+    };
+
+    let node4 = Node {
+        id: String::from("54324"),
+        name: Some(String::from("Mevio")),
+        properties: None,
+    };
+
+    let node5 = Node {
+        id: String::from("54325"),
+        name: Some(String::from("Tizia")),
+        properties: None,
+    };
+
+    let node6 = Node {
+        id: String::from("n5"),
+        name: Some(String::from("Tizix")),
+        properties: None,
+    };
+
+    let node7 = Node {
+        id: String::from("n6"),
+        name: Some(String::from("Tizix")),
+        properties: None,
+    };
+
+    let node8 = Node {
+        id: String::from("n7"),
+        name: Some(String::from("Tizix")),
+        properties: None,
+    };
+
+
+    // ---------------------------------------------------------------------
+    // TEST EDGES
+    // ---------------------------------------------------------------------
+
+    let edge1 = Edge {
+        id: String::from("123"),
+        from: String::from("54321"),
+        to: String::from("54323"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge2 = Edge {
+        id: String::from("124"),
+        from: String::from("54322"),
+        to: String::from("54323"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge3 = Edge {
+        id: String::from("125"),
+        from: String::from("54323"),
+        to: String::from("54324"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge4 = Edge {
+        id: String::from("126"),
+        from: String::from("54323"),
+        to: String::from("54325"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge5 = Edge {
+        id: String::from("127"),
+        from: String::from("54325"),
+        to: String::from("54324"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge6 = Edge {
+        id: String::from("227"),
+        from: String::from("54325"),
+        to: String::from("54324"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+
+    let edge7 = Edge {
+        id: String::from("e9"),
+        from: String::from("n7"),
+        to: String::from("54322"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge8 = Edge {
+        id: String::from("e10"),
+        from: String::from("n7"),
+        to: String::from("n6"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge9 = Edge {
+        id: String::from("e11"),
+        from: String::from("n6"),
+        to: String::from("n5"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edge10 = Edge {
+        id: String::from("e12"),
+        from: String::from("54324"),
+        to: String::from("n5"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+        let edgel0 = Edge {
+        id: String::from("110"),
+        from: String::from("54325"),
+        to: String::from("54325"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edgel1 = Edge {
+        id: String::from("111"),
+        from: String::from("54324"),
+        to: String::from("54323"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+    let edgel2 = Edge {
+        id: String::from("112"),
+        from: String::from("54324"),
+        to: String::from("54321"),
+        name: None,
+        weight: Some(1.0),
+        timestamp: None,
+        properties: None,
+    };
+
+
+
+    // ---------------------------------------------------------------------
+    // INPUT VECTORS
+    // ---------------------------------------------------------------------
+
+    let nodes: Nodes = vec![
+        node1,
+        node2,
+        node3,
+        node4,
+        node5,
+        node6,
+        node7,
+        node8,
+    ];
+
+    let edges: Edges = vec![
+        edge1,
+        edge2,
+        edge3,
+        edge4,
+        edge5,
+        edge6,
+        edge7,
+        edge8,
+        edge9,
+        edge10,
+        edgel0,
+        edgel1,
+        edgel2,
+    ];
+
+    println!("Nodes:\n{:#?}", nodes);
+    println!("Edges:\n{:#?}", edges);
+
 }
