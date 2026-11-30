@@ -28,3 +28,7 @@ rustc-ice-*.txt
 __pycache__/
 *.so
 *.pyd
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+
