@@ -3,6 +3,7 @@ use hprg_core::{
     Edge,
     Nodes,
     Edges,
+    Interfaces_builder,
 };
 
 fn main() {
