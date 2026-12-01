@@ -201,8 +201,8 @@ impl Interfaces_builder {
             .as_ref()
             .ok_or(GraphError::NodeCreation)?;
 
-        let xors: Vec<u128> = Vec::with_capacity(capacity);
-        let hashs: Vec<u64> = Vec::with_capacity(capacity);
+        let mut xors: Vec<u128> = Vec::with_capacity(capacity);
+        let mut hashs: Vec<u64> = Vec::with_capacity(capacity);
 
         for e in edges {
 
