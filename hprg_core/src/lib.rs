@@ -20,7 +20,7 @@ use ahash::AHashMap;
 // ######################################################################## //
 
 #[derive(Debug,Clone)]
-enum GraphError { 
+pub enum GraphError { 
     NodeInterfacePk (Vec<String>) ,
     EdgeInterfacePk (Vec<String>) ,
     AdjListCreation(usize) ,
@@ -42,7 +42,7 @@ impl fmt::Display for GraphError {
 }
 
 #[derive(Debug,Clone)]
-enum GraphBuildstate {
+pub enum GraphBuildstate {
     Ready ,
     BuiltNodes ,
     BuiltEdges ,
