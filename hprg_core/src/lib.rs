@@ -220,7 +220,7 @@ impl Interfaces_builder {
                     xors.push(connection.xor());
                     hashs.push(connection.hash());
 
-                    match potentialedgeinterfacein.insert(n.id.clone(), engine_id) {
+                    match potentialedgeinterfacein.insert(e.id.clone(), engine_id) {
                         Some(_) => e_errors.push(e.id.clone()),
                         None => ()
                     }
@@ -254,7 +254,7 @@ impl Interfaces_builder {
             
         }
         if e_errors.len() >0 {
-            Err(GraphError::EdgeInterfacePk(e_errors));
+            Err(GraphError::EdgeInterfacePk(e_errors))
         } else {
             self.edge_interface_in = Some(potentialedgeinterfacein);
             self.edge_interface_out= Some(potentialedgeinterfaceout);
