@@ -25,7 +25,7 @@ use xxhash_rust::xxh3::xxh3_64;
 pub enum GraphError { 
     NodeInterfacePk (Vec<String>) ,
     EdgeInterfacePk (Vec<String>) ,
-    AdjListCreation(usize) ,
+    AdjListCreation(EngineId) ,
     NodeCreation ,
     EdgeCreation ,
     FindingEdge ,
@@ -178,7 +178,7 @@ impl Interfaces_builder {
 
     fn init_edges_fromvec(&mut self ,edges: Vec<Edge> ) -> Result<GraphBuildstate,GraphError> {
 
-        let capacity = nodes.len();
+        let capacity = edges.len();
 
         let mut e_errors = Vec::new();
 
@@ -194,7 +194,7 @@ impl Interfaces_builder {
         let mut potentialArcs: Arcs =
             AHashMap::with_capacity(capacity);
 
-        let mut potentialarcs_info: ArcInfo =
+        let mut potentialarcs_info: ArcsInfo =
             AHashMap::with_capacity(capacity);
 
         let node_interface_in = self.node_interface_in
@@ -220,12 +220,12 @@ impl Interfaces_builder {
                     xors.push(connection.xor());
                     hashs.push(connection.hash());
 
-                    match potentialnodeinterfacein.insert(n.id.clone(), engine_id) {
-                        Some(_) => n_errors.push(n.id.clone()),
+                    match potentialedgeinterfacein.insert(n.id.clone(), engine_id) {
+                        Some(_) => e_errors.push(e.id.clone()),
                         None => ()
                     }
 
-                    potentialedgeinterfaceout.insert(engine_id, n.id.clone());
+                    potentialedgeinterfaceout.insert(engine_id, e.id.clone());
 
 
                     potentialArcs.insert(
@@ -251,17 +251,17 @@ impl Interfaces_builder {
                     e_errors.push(e.id.clone());
                 }
             }
-            if n_errors.len() >0 {
-                Err(GraphError::EdgeInterfacePk(e_errors))
-            } else {
-                self.edge_interface_in = potentialedgeinterfacein;
-                self.edge_interface_out= potentialedgeinterfaceout;
-                
-                Ok(GraphBuildstate::BuiltEdges) 
-            }
+            
         }
-
-        } 
+        if e_errors.len() >0 {
+            Err(GraphError::EdgeInterfacePk(e_errors));
+        } else {
+            self.edge_interface_in = Some(potentialedgeinterfacein);
+            self.edge_interface_out= Some(potentialedgeinterfaceout);
+            
+            Ok(GraphBuildstate::BuiltEdges) 
+        }
+    } 
 
 
 }
@@ -341,8 +341,8 @@ impl Connection {
 #[derive(Debug,Clone)]
 pub struct Arc {
     //pub id: String, -> tramite interface diventa un id numerico
-    pub from: usize, // -> usa id tecnico preso dall' interfaccia
-    pub to: usize,
+    pub from: EngineId, // -> usa id tecnico preso dall' interfaccia
+    pub to: EngineId,
     pub weight: Option<f64>,
     pub timestamp: Option<ZonedDateTime>, 
 }
