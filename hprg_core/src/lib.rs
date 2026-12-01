@@ -109,7 +109,7 @@ pub enum TemporalMode {
 type GraphComponents_builder<I> = Option<I>;
 
 #[derive(Debug,Clone)]
-struct Interfaces_builder {
+pub struct Interfaces_builder {
     //BuildingState : GinterfaceBuilstate ,
     node_interface_in: GraphComponents_builder<InterfaceIn> ,
     node_interface_out: GraphComponents_builder<InterfaceOut> ,
