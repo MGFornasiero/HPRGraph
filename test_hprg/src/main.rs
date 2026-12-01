@@ -231,4 +231,9 @@ fn main() {
     println!("Nodes:\n{:#?}", nodes);
     println!("Edges:\n{:#?}", edges);
 
+    let mut g_builder:Interfaces_builder =Interfaces_builder::new();
+    let nodeconstruction = g_builder.init_nodes_fromvec(nodes);
+
+    println!("Construction:\n{:#?}", nodeconstruction);
+
 }
