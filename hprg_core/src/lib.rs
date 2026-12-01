@@ -120,7 +120,7 @@ pub struct Interfaces_builder {
 }
 
 impl Interfaces_builder {
-    fn new() -> Interfaces_builder {
+    pub fn new() -> Interfaces_builder {
         Interfaces_builder {
             node_interface_in: None ,
             node_interface_out: None ,
@@ -131,7 +131,7 @@ impl Interfaces_builder {
         }
     }
 
-    fn init_nodes_fromvec(&mut self ,nodes: Vec<Node>) -> Result<GraphBuildstate,GraphError> {
+    pub fn init_nodes_fromvec(&mut self ,nodes: Vec<Node>) -> Result<GraphBuildstate,GraphError> {
 
         let capacity = nodes.len();
 
