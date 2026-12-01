@@ -176,7 +176,7 @@ impl Interfaces_builder {
         }
     }
 
-    fn init_edges_fromvec(&mut self ,edges: Vec<Edge> ) -> Result<GraphBuildstate,GraphError> {
+    pub fn init_edges_fromvec(&mut self ,edges: Vec<Edge> ) -> Result<GraphBuildstate,GraphError> {
 
         let capacity = edges.len();
 
