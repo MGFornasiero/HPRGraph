@@ -15,6 +15,8 @@ use anyhow::{anyhow, Result,bail, Context};
 
 use ahash::AHashMap;
 
+use xxhash_rust::xxh3::xxh3_64;
+
 // ######################################################################## //
 //                               Utilities                                  //
 // ######################################################################## //
@@ -163,8 +165,6 @@ impl Interfaces_builder {
             potentialvertices_info.insert(engine_id, VerticeInfo{name:n.name, properties:n.properties} );
         }
 
-        
-
         if n_errors.len() >0 {
             Err(GraphError::NodeInterfacePk(n_errors))
         } else {
@@ -176,48 +176,92 @@ impl Interfaces_builder {
         }
     }
 
-    // fn init_edges_fromvec(&mut self ,edges: Vec<Edge> ) -> Result<GraphBuildstate,GraphError> {
-    //     let mut e_errors: Vec<String> = Vec::new();
-    //     let mut potentialedgeinterfacein: InterfaceIn = AHashMap::new();
-    //     let mut potentialedgeinterfaceout: InterfaceOut = AHashMap::new();
+    fn init_edges_fromvec(&mut self ,edges: Vec<Edge> ) -> Result<GraphBuildstate,GraphError> {
 
+        let capacity = nodes.len();
+
+        let mut e_errors = Vec::new();
+
+        let mut potentialedgeinterfacein: InterfaceIn =
+            AHashMap::with_capacity(capacity);
+
+        let mut potentialedgeinterfaceout: InterfaceOut =
+            AHashMap::with_capacity(capacity);
         
-    //     let mut proarchi:Vec<(usize,Link)> = Vec::with_capacity(edges.len());
+        // let mut potentialconnections: Connections =
+        //     AHashMap::with_capacity(capacity);
+
+        let mut potentialArcs: Arcs =
+            AHashMap::with_capacity(capacity);
+
+        let mut potentialarcs_info: ArcInfo =
+            AHashMap::with_capacity(capacity);
+
+        let node_interface_in = self.node_interface_in
+            .as_ref()
+            .ok_or(GraphError::NodeCreation)?;
+
+        let xors: Vec<u128> = Vec::with_capacity(capacity);
+        let hashs: Vec<u64> = Vec::with_capacity(capacity);
+
+        for e in edges {
+
+            match (
+                node_interface_in.get(&e.from),
+                node_interface_in.get(&e.to)
+            ) {
+                (Some(&id_from), Some(&id_to)) => {
+                    // Both nodes exist
+
+                    let engine_id = Uuid::new_v4();
+
+                    let connection = Connection::new(id_from, id_to);
+
+                    xors.push(connection.xor());
+                    hashs.push(connection.hash());
+
+                    match potentialnodeinterfacein.insert(n.id.clone(), engine_id) {
+                        Some(_) => n_errors.push(n.id.clone()),
+                        None => ()
+                    }
+
+                    potentialedgeinterfaceout.insert(engine_id, n.id.clone());
 
 
-    //     for (j,e) in edges.into_iter().enumerate() {
-    //         match (self.node_interface_in.as_ref().expect("REASON").get(&e.from),self.node_interface_in.as_ref().expect("REASON").get(&e.to)) {
-    //             (Some(from_id),Some(to_id)) => {
-    //                 match potentialedgeinterfacein.insert(e.id.clone(),j) {
-    //                     Some(_) => e_errors.push(e.id.clone()), 
-    //                     None => ()
-    //                 };
-    //                 potentialedgeinterfaceout.insert(j,e.id.clone());
-    //                 proarchi.push((j,Link{from: from_id.clone(),to: to_id.clone() , weight: e.weight}));
-    //                 },
-    //                 _ =>e_errors.push(e.id.clone())
-    //             };
-    //     };
-    //     self.edge_interface_in = Some(potentialedgeinterfacein);
-    //     self.edge_interface_out = Some(potentialedgeinterfaceout);
-    //     if e_errors.len() > 0 {
-    //         Err(GraphError::EdgeInterfacePk(e_errors))
-    //     } else {
-    //         self.edges = Some(BTreeMap::new());
-    //         //self.Adjacency = Some(Adjacency::new());
-    //         //for arco in proarchi {
-    //         //    self.Adjacency.as_mut().expect("REASONA").add_ingoing(&arco.1.to.clone(),arco.0) ;
-    //         //}
-    //         Ok(GraphBuildstate::BuiltEdges) //InterfaceStaging::<Link>{interface_in: edge_interface_in , interface_out:edge_interface_out , payloads: proarchi}
-    //     }
-        
-    // }
+                    potentialArcs.insert(
+                        engine_id,
+                        Arc{
+                            from: id_from,
+                            to: id_to ,
+                            weight: e.weight,
+                            timestamp: e.timestamp
+                        }
+                    ) ;
 
-    // fn init_fromvec(nodes: Vec<Node>,edges: Vec<Edge>) {
-    //     let mut builderstruct = StdGraph_builder::new();
-    //     builderstruct.init_nodes_fromvec(nodes);
-    //     builderstruct.init_edges_fromvec(edges);
-    // }
+                    potentialarcs_info.insert(
+                        engine_id,
+                        ArcInfo{
+                            name: e.name,
+                            properties: e.properties,
+                        }
+                    ) ;
+                },
+
+                _ => {
+                    e_errors.push(e.id.clone());
+                }
+            }
+            if n_errors.len() >0 {
+                Err(GraphError::EdgeInterfacePk(e_errors))
+            } else {
+                self.edge_interface_in = potentialedgeinterfacein;
+                self.edge_interface_out= potentialedgeinterfaceout;
+                
+                Ok(GraphBuildstate::BuiltEdges) 
+            }
+        }
+
+        } 
 
 
 }
@@ -247,6 +291,11 @@ type Arcs = AHashMap<EngineId,Arc>;
 type VerticesInfo = AHashMap<EngineId,VerticeInfo>;
 type ArcsInfo = AHashMap<EngineId,ArcInfo>;
 
+// #[derive(Debug,Clone)]
+// pub struct Vertice {
+//     pub hash: Option<String> ,
+// }
+
 #[derive(Debug,Clone)]
 pub struct VerticeInfo {
     //pub id: String, -> tramite interface diventa un id numerico
@@ -254,10 +303,39 @@ pub struct VerticeInfo {
     pub properties: Option<Properties>,
 }
 
-#[derive(Debug,Clone)]
-pub struct Connection { // definisce se c'è una connessione tra i nodi, poi dettagliata dagli archi
-    pub from: usize, // -> usa id tecnico preso dall' interfaccia
-    pub to: usize,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Connection {
+    pub node_a: EngineId,
+    pub node_b: EngineId,
+}
+
+impl Connection {
+    pub fn new(a: EngineId, b: EngineId) -> Self {
+        if a <= b {
+            Self {
+                node_a: a,
+                node_b: b,
+            }
+        } else {
+            Self {
+                node_a: b,
+                node_b: a,
+            }
+        }
+    }
+
+    pub fn xor(&self) -> u128 {
+        self.node_a.as_u128() ^ self.node_b.as_u128()
+    }
+
+    pub fn hash(&self) -> u64 {
+        let mut bytes = [0u8; 32];
+
+        bytes[..16].copy_from_slice(self.node_a.as_bytes());
+        bytes[16..].copy_from_slice(self.node_b.as_bytes());
+
+        xxh3_64(&bytes)
+    }
 }
 
 #[derive(Debug,Clone)]
