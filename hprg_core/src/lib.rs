@@ -119,8 +119,8 @@ pub enum TemporalMode {
 type Adjacencies_builder = AHashMap<EngineId,Adjacency_builder>;
 
 pub struct Adjacency_builder {
-    pub incoming: AHashSet<NodeId>,
-    pub outgoing: AHashSet<NodeId>,
+    pub incoming: AHashSet<EngineId>,
+    pub outgoing: AHashSet<EngineId>,
 }
 
 impl Adjacency_builder {
@@ -132,11 +132,11 @@ impl Adjacency_builder {
         }
     }
 
-    pub fn add_incoming(&mut self, node_id: NodeId) {
+    pub fn add_incoming(&mut self, node_id: EngineId) {
         self.incoming.insert(node_id);
     }
 
-    pub fn add_outgoing(&mut self, node_id: NodeId) {
+    pub fn add_outgoing(&mut self, node_id: EngineId) {
         self.outgoing.insert(node_id);
     }
 
@@ -390,12 +390,13 @@ type ArcsInfo = AHashMap<EngineId,ArcInfo>;
 
 type Adjacencies = AHashMap<EngineId,Adjacency>;
 
+#[derive(Debug,Clone)]
 pub struct Adjacency {
-    pub incoming: Vec<NodeId>,
-    pub outgoing: Vec<NodeId>,
+    pub incoming: Vec<EngineId>,
+    pub outgoing: Vec<EngineId>,
 }
 
-type AdjacencyMap = AHashMap<NodeId, Adjacency>;
+type AdjacencyMap = AHashMap<EngineId, Adjacency>;
 
 #[derive(Debug,Clone)]
 pub struct VerticeInfo {
