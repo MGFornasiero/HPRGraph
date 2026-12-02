@@ -13,7 +13,10 @@ use serde_json::{Map, Value};
 
 use anyhow::{anyhow, Result,bail, Context};
 
-use ahash::AHashMap;
+use ahash::{
+    AHashMap,
+    AHashSet,
+};
 
 use xxhash_rust::xxh3::xxh3_64;
 
@@ -113,6 +116,38 @@ pub enum TemporalMode {
 //                                      BUILDER                             //
 // ######################################################################## //
 
+type Adjacencies_builder = AHashMap<EngineId,Adjacency_builder>;
+
+pub struct Adjacency_builder {
+    pub incoming: AHashSet<NodeId>,
+    pub outgoing: AHashSet<NodeId>,
+}
+
+impl Adjacency_builder {
+
+    pub fn new() -> Self {
+        Self {
+            incoming: AHashSet::new(),
+            outgoing: AHashSet::new(),
+        }
+    }
+
+    pub fn add_incoming(&mut self, node_id: NodeId) {
+        self.incoming.insert(node_id);
+    }
+
+    pub fn add_outgoing(&mut self, node_id: NodeId) {
+        self.outgoing.insert(node_id);
+    }
+
+    pub fn to_adjacency(self) -> Adjacency {
+        Adjacency {
+            incoming: self.incoming.into_iter().collect(),
+            outgoing: self.outgoing.into_iter().collect(),
+        }
+    }
+}
+
 type GraphComponents_builder<I> = Option<I>;
 
 #[derive(Debug,Clone)]
@@ -126,6 +161,10 @@ pub struct Interfaces_builder {
     vertices_info: GraphComponents_builder<VerticesInfo> ,
     edge_xor_bloom: GraphComponents_builder<BloomFilter> ,
     edge_connection_bloom: GraphComponents_builder<BloomFilter> ,
+    edge_connection_in_bloom: GraphComponents_builder<BloomFilter> ,
+    edge_connection_out_bloom: GraphComponents_builder<BloomFilter> ,
+    edge_node_bloom: GraphComponents_builder<BloomFilter> ,
+    ajacencies: GraphComponents_builder<Adjacencies>
 }
 
 impl Interfaces_builder {
@@ -139,6 +178,9 @@ impl Interfaces_builder {
             vertices_info: None ,
             edge_xor_bloom: None ,
             edge_connection_bloom: None ,
+            edge_connection_in_bloom: None ,
+            edge_connection_out_bloom: None ,
+            edge_node_bloom: None ,
         }
     }
 
@@ -191,20 +233,15 @@ impl Interfaces_builder {
 
         let mut e_errors = Vec::new();
 
-        let mut potentialedgeinterfacein: InterfaceIn =
-            AHashMap::with_capacity(capacity);
+        let mut potentialedgeinterfacein: InterfaceIn = AHashMap::with_capacity(capacity);
 
-        let mut potentialedgeinterfaceout: InterfaceOut =
-            AHashMap::with_capacity(capacity);
-        
-        // let mut potentialconnections: Connections =
-        //     AHashMap::with_capacity(capacity);
+        let mut potentialedgeinterfaceout: InterfaceOut = AHashMap::with_capacity(capacity);
 
-        let mut potentialArcs: Arcs =
-            AHashMap::with_capacity(capacity);
+        let mut potentialadjacencies: Adjacencies_builder = AHashMap::with_capacity(capacity);
 
-        let mut potentialarcs_info: ArcsInfo =
-            AHashMap::with_capacity(capacity);
+        let mut potentialArcs: Arcs = AHashMap::with_capacity(capacity);
+
+        let mut potentialarcs_info: ArcsInfo = AHashMap::with_capacity(capacity);
 
         let node_interface_in = self.node_interface_in
             .as_ref()
@@ -212,6 +249,8 @@ impl Interfaces_builder {
 
         let mut xors: Vec<u128> = Vec::with_capacity(capacity);
         let mut hashs: Vec<u64> = Vec::with_capacity(capacity);
+        let mut in_nodes: Vec<EngineId> = Vec::with_capacity(capacity);
+        let mut out_nodes: Vec<EngineId> = Vec::with_capacity(capacity);
 
         for e in edges {
 
@@ -224,10 +263,13 @@ impl Interfaces_builder {
 
                     let engine_id = Uuid::new_v4();
 
-                    let connection = Connection::new(id_from, id_to);
+                    in_nodes.push(id_from.clone());
+                    out_nodes.push(id_to.clone());
+
+                    let connection: Connection = Connection::new(id_from, id_to);
 
                     xors.push(connection.xor());
-                    hashs.push(connection.hash());
+                    hashs.push(connection.hash());                    
 
                     match potentialedgeinterfacein.insert(e.id.clone(), engine_id) {
                         Some(_) => e_errors.push(e.id.clone()),
@@ -254,6 +296,28 @@ impl Interfaces_builder {
                             properties: e.properties,
                         }
                     ) ;
+
+                    match potentialadjacencies.get_mut(&id_from) {
+                        Some(adjacency) => {
+                            adjacency.add_outgoing(id_to);
+                        }
+                        None => {
+                            let mut adjacency = Adjacency_builder::new();
+                            adjacency.add_outgoing(id_to);
+                            potentialadjacencies.insert(id_from, adjacency);
+                        }
+                    }
+
+                    match potentialadjacencies.get_mut(&id_to) {
+                        Some(adjacency) => {
+                            adjacency.add_incoming(id_from);
+                        }
+                        None => {
+                            let mut adjacency = Adjacency_builder::new();
+                            adjacency.add_incoming(id_from);
+                            potentialadjacencies.insert(id_to, adjacency);
+                        }
+                    }
                 },
 
                 _ => {
@@ -265,16 +329,34 @@ impl Interfaces_builder {
         if e_errors.len() >0 {
             Err(GraphError::EdgeInterfacePk(e_errors))
         } else {
-            let mut xor_filter = BloomFilter::with_num_bits(1024).expected_items(capacity);
-            let mut connection_filter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+            let mut xor_filter: BloomFilter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+            let mut connection_filter: BloomFilter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+            let mut node_in_bloom: BloomFilter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+            let mut node_out_bloom: BloomFilter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+            let mut node_bloom: BloomFilter = BloomFilter::with_num_bits(1024).expected_items(capacity);
 
             xor_filter.insert_all(xors.iter());
             connection_filter.insert_all(hashs.iter());
+
+            node_in_bloom.insert_all(in_nodes.iter());
+            node_out_bloom.insert_all(out_nodes.iter());
+            node_bloom.insert_all(in_nodes.iter().chain(out_nodes.iter()));
+
+            let adjacencies: Adjacencies = adjacencies_builder
+                .into_iter()
+                .map(|(engine_id, adjacency_builder)| {
+                    (engine_id, adjacency_builder.to_adjacency())
+                })
+                .collect();
 
             self.edge_interface_in = Some(potentialedgeinterfacein);
             self.edge_interface_out= Some(potentialedgeinterfaceout);
             self.edge_xor_bloom = Some(xor_filter);
             self.edge_connection_bloom = Some(connection_filter);
+            self.edge_connection_in_bloom = Some(node_in_bloom);
+            self.edge_connection_out_bloom = Some(node_out_bloom);
+            self.edge_node_bloom = Some(node_bloom);
+            self.ajacencies = Some(adjacencies);
             
             Ok(GraphBuildstate::BuiltEdges) 
         }
@@ -297,20 +379,23 @@ pub type InterfaceOut = AHashMap<EngineId,String>;
 pub struct Interface {
     pub In: InterfaceIn,
     pub Out: InterfaceOut,
-    cap: Option<EngineId>, // per mettere dove si è arrivati per aggiungere dopo altri elementi
 }
 
 type Vertices = AHashMap<EngineId,()>; //Vertice per il momento non esiste
-type Connections = AHashMap<EngineId,Connection>;
+//type Connections = AHashMap<EngineId,Connection>;
 type Arcs = AHashMap<EngineId,Arc>;
 
 type VerticesInfo = AHashMap<EngineId,VerticeInfo>;
 type ArcsInfo = AHashMap<EngineId,ArcInfo>;
 
-// #[derive(Debug,Clone)]
-// pub struct Vertice {
-//     pub hash: Option<String> ,
-// }
+type Adjacencies = AHashMap<EngineId,Adjacency>;
+
+pub struct Adjacency {
+    pub incoming: Vec<NodeId>,
+    pub outgoing: Vec<NodeId>,
+}
+
+type AdjacencyMap = AHashMap<NodeId, Adjacency>;
 
 #[derive(Debug,Clone)]
 pub struct VerticeInfo {
@@ -352,6 +437,7 @@ impl Connection {
 
         xxh3_64(&bytes)
     }
+
 }
 
 #[derive(Debug,Clone)]
