@@ -23,8 +23,8 @@ use fastbloom::BloomFilter;
 //                               Utilities                                  //
 // ######################################################################## //
 
-let xor_bloomfilter_bits:usize = 1024;
-let connection_bloomfilter_bits:usize = 1024;
+const xor_bloomfilter_bits:usize = 1024;
+const connection_bloomfilter_bits:usize = 1024;
 
 #[derive(Debug,Clone)]
 pub enum GraphError { 
