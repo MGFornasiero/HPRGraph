@@ -3,7 +3,7 @@ use hprg_core::{
     Edge,
     Nodes,
     Edges,
-    Interfaces_builder,
+    GraphBuilder,
 };
 
 fn main() {
@@ -232,12 +232,12 @@ fn main() {
     // println!("Nodes:\n{:#?}", nodes);
     // println!("Edges:\n{:#?}", edges);
 
-    let mut g_builder:Interfaces_builder =Interfaces_builder::new();
+    let mut g_builder:GraphBuilder =GraphBuilder::default();
 
-    let nodeconstruction = g_builder.init_nodes_fromvec(nodes);
+    let nodeconstruction = g_builder.initialize_nodes(nodes);
     println!("Construction:\n{:#?}", nodeconstruction);
 
-    let edgeconstruction = g_builder.init_edges_fromvec(edges);
+    let edgeconstruction = g_builder.initialize_edges(edges);
     println!("Construction:\n{:#?}", edgeconstruction);
 
     println!("\n{:#?}", g_builder);    
