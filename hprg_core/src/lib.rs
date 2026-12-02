@@ -181,6 +181,7 @@ impl Interfaces_builder {
             edge_connection_in_bloom: None ,
             edge_connection_out_bloom: None ,
             edge_node_bloom: None ,
+            ajacencies: None,
         }
     }
 
@@ -342,7 +343,7 @@ impl Interfaces_builder {
             node_out_bloom.insert_all(out_nodes.iter());
             node_bloom.insert_all(in_nodes.iter().chain(out_nodes.iter()));
 
-            let adjacencies: Adjacencies = adjacencies_builder
+            let adjacencies: Adjacencies = potentialadjacencies
                 .into_iter()
                 .map(|(engine_id, adjacency_builder)| {
                     (engine_id, adjacency_builder.to_adjacency())
