@@ -164,7 +164,9 @@ pub struct Interfaces_builder {
     edge_connection_in_bloom: GraphComponents_builder<BloomFilter> ,
     edge_connection_out_bloom: GraphComponents_builder<BloomFilter> ,
     edge_node_bloom: GraphComponents_builder<BloomFilter> ,
-    ajacencies: GraphComponents_builder<Adjacencies>
+    ajacencies: GraphComponents_builder<Adjacencies> ,
+    arcs: GraphComponents_builder<Arcs>,
+    links: GraphComponents_builder<Links>
 }
 
 impl Interfaces_builder {
@@ -182,6 +184,8 @@ impl Interfaces_builder {
             edge_connection_out_bloom: None ,
             edge_node_bloom: None ,
             ajacencies: None,
+            arcs: None ,
+            links: None,
         }
     }
 
@@ -244,6 +248,8 @@ impl Interfaces_builder {
 
         let mut potentialarcs_info: ArcsInfo = AHashMap::with_capacity(capacity);
 
+        let mut potential_Llinks: Links = AHashMap::with_capacity(capacity);
+
         let node_interface_in = self.node_interface_in
             .as_ref()
             .ok_or(GraphError::NodeCreation)?;
@@ -270,7 +276,8 @@ impl Interfaces_builder {
                     let connection: Connection = Connection::new(id_from, id_to);
 
                     xors.push(connection.xor());
-                    hashs.push(connection.hash());                    
+                    let connection_hash = connection.hash()
+                    hashs.push(connection_hash.clone());                    
 
                     match potentialedgeinterfacein.insert(e.id.clone(), engine_id) {
                         Some(_) => e_errors.push(e.id.clone()),
@@ -319,6 +326,17 @@ impl Interfaces_builder {
                             potentialadjacencies.insert(id_to, adjacency);
                         }
                     }
+
+                    
+                    match potential_Llinks.get_mut(&connection_hash) {
+                        Some(linkhashs) => {
+                            linkhashs.push(engine_id);
+                        }
+                        None => {
+                            potential_Llinks.insert(connection_hash, engine_id);
+                        }
+                    }
+
                 },
 
                 _ => {
@@ -358,6 +376,8 @@ impl Interfaces_builder {
             self.edge_connection_out_bloom = Some(node_out_bloom);
             self.edge_node_bloom = Some(node_bloom);
             self.ajacencies = Some(adjacencies);
+            self.arcs = Some(potentialArcs);
+            self.links = Some(potential_Llinks);
             
             Ok(GraphBuildstate::BuiltEdges) 
         }
@@ -384,7 +404,9 @@ pub struct Interface {
 
 type Vertices = AHashMap<EngineId,()>; //Vertice per il momento non esiste
 //type Connections = AHashMap<EngineId,Connection>;
+type Links = AHashMap<u64,Vec<EngineId>>;
 type Arcs = AHashMap<EngineId,Arc>;
+
 
 type VerticesInfo = AHashMap<EngineId,VerticeInfo>;
 type ArcsInfo = AHashMap<EngineId,ArcInfo>;
