@@ -273,7 +273,7 @@ impl AdjacencyBuilder {
 /// Builds all graph components locally and commits them to its fields only after
 /// a complete validation pass. UUIDs are deliberately retained as internal IDs
 /// to keep ID stability across future persisted and partially materialized graphs.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct GraphBuilder {
     building_state: GraphBuildState,
     configs:GraphConfig,
