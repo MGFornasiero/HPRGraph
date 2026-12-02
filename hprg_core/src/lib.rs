@@ -70,8 +70,6 @@ pub enum GraphBuildState {
 // External structures
 // =============================================================================
 
-type Properties = Map<String, Value>;
-
 #[derive(Debug,Clone)]
 pub struct Node {
     pub id: String,
