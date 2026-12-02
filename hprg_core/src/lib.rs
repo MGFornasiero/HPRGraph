@@ -17,9 +17,14 @@ use ahash::AHashMap;
 
 use xxhash_rust::xxh3::xxh3_64;
 
+use fastbloom::BloomFilter;
+
 // ######################################################################## //
 //                               Utilities                                  //
 // ######################################################################## //
+
+let xor_bloomfilter_bits:usize = 1024;
+let connection_bloomfilter_bits:usize = 1024;
 
 #[derive(Debug,Clone)]
 pub enum GraphError { 
@@ -119,6 +124,8 @@ pub struct Interfaces_builder {
     edge_interface_out: GraphComponents_builder<InterfaceOut>,
     vertices: GraphComponents_builder<Vertices> , 
     vertices_info: GraphComponents_builder<VerticesInfo> ,
+    edge_xor_bloom: GraphComponents_builder<BloomFilter> ,
+    edge_connection_bloom: GraphComponents_builder<BloomFilter> ,
 }
 
 impl Interfaces_builder {
@@ -130,6 +137,8 @@ impl Interfaces_builder {
             edge_interface_out: None,
             vertices: None ,
             vertices_info: None ,
+            edge_xor_bloom: None ,
+            edge_connection_bloom: None ,
         }
     }
 
@@ -251,18 +260,25 @@ impl Interfaces_builder {
                     e_errors.push(e.id.clone());
                 }
             }
-            
         }
+
         if e_errors.len() >0 {
             Err(GraphError::EdgeInterfacePk(e_errors))
         } else {
+            let mut xor_filter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+            let mut connection_filter = BloomFilter::with_num_bits(1024).expected_items(capacity);
+
+            xor_filter.insert_all(xors.iter());
+            connection_filter.insert_all(hashs.iter());
+
             self.edge_interface_in = Some(potentialedgeinterfacein);
             self.edge_interface_out= Some(potentialedgeinterfaceout);
+            self.edge_xor_bloom = Some(xor_filter);
+            self.edge_connection_bloom = Some(connection_filter);
             
             Ok(GraphBuildstate::BuiltEdges) 
         }
     } 
-
 
 }
 
