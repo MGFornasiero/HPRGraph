@@ -240,4 +240,6 @@ fn main() {
     let edgeconstruction = g_builder.init_edges_fromvec(edges);
     println!("Construction:\n{:#?}", edgeconstruction);
 
+    println!("\n{:#?}", g_builder);    
+
 }
