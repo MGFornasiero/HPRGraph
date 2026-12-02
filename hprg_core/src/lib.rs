@@ -276,7 +276,7 @@ impl Interfaces_builder {
                     let connection: Connection = Connection::new(id_from, id_to);
 
                     xors.push(connection.xor());
-                    let connection_hash = connection.hash()
+                    let connection_hash = connection.hash();
                     hashs.push(connection_hash.clone());                    
 
                     match potentialedgeinterfacein.insert(e.id.clone(), engine_id) {
@@ -333,7 +333,7 @@ impl Interfaces_builder {
                             linkhashs.push(engine_id);
                         }
                         None => {
-                            potential_Llinks.insert(connection_hash, engine_id);
+                            potential_Llinks.insert(connection_hash, vec![engine_id]);
                         }
                     }
 
@@ -403,7 +403,6 @@ pub struct Interface {
 }
 
 type Vertices = AHashMap<EngineId,()>; //Vertice per il momento non esiste
-//type Connections = AHashMap<EngineId,Connection>;
 type Links = AHashMap<u64,Vec<EngineId>>;
 type Arcs = AHashMap<EngineId,Arc>;
 
@@ -423,7 +422,6 @@ type AdjacencyMap = AHashMap<EngineId, Adjacency>;
 
 #[derive(Debug,Clone)]
 pub struct VerticeInfo {
-    //pub id: String, -> tramite interface diventa un id numerico
     pub name: Option<String> ,
     pub properties: Option<Properties>,
 }
@@ -466,7 +464,6 @@ impl Connection {
 
 #[derive(Debug,Clone)]
 pub struct Arc {
-    //pub id: String, -> tramite interface diventa un id numerico
     pub from: EngineId, // -> usa id tecnico preso dall' interfaccia
     pub to: EngineId,
     pub weight: Option<f64>,
@@ -474,7 +471,6 @@ pub struct Arc {
 }
 
 pub struct ArcInfo {
-    //pub id: String, -> tramite interface diventa un id numerico
     pub name: Option<String>,
     pub properties: Option<Properties>,
 }
