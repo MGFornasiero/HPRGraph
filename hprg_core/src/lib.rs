@@ -33,14 +33,16 @@ pub struct InvalidEdgeEndpoint {
 }
 
 
-#[derive(Debug, Clone, Default)]
-pub struct EdgeBuildErrors {
-    pub duplicate_edge_ids: Vec<String>,
-    pub invalid_endpoints: Vec<InvalidEdgeEndpoint>,
-    pub forbidden_loop_edge_ids: Vec<String>,
-    pub missing_timestamp_edge_ids: Vec<String>,
-    pub forbidden_timestamp_edge_ids: Vec<String>,
-    pub duplicate_logical_edges: Vec<DuplicateLogicalEdge>,
+impl EdgeBuildErrors {
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.duplicate_edge_ids.is_empty()
+            && self.invalid_endpoints.is_empty()
+            && self.forbidden_loop_edge_ids.is_empty()
+            && self.missing_timestamp_edge_ids.is_empty()
+            && self.forbidden_timestamp_edge_ids.is_empty()
+            && self.duplicate_logical_edges.is_empty()
+    }
 }
 
 
@@ -717,20 +719,88 @@ impl<'a> EdgeBuildArtifacts<'a> {
         }
 
 
-        // -------------------------------------------------------------------------
-        // TODO:
-        //
-        // 6. Multiplicity validation and EngineId generation
-        // 7. Direction materialization
-        // -------------------------------------------------------------------------
+// -------------------------------------------------------------------------
+// 6. Multiplicity validation and EngineId generation
+// -------------------------------------------------------------------------
 
-        let artifact = EdgeBuildArtifact::new(
-            edge,
-            source_node_id,
-            target_node_id,
-        );
+let primary_engine_id = config.edge_id(
+    source_node_id,
+    target_node_id,
+    &connection,
+);
+
+if matches!(
+    config.multiplicity,
+    Multiplicity::Single
+) {
+    if let Some(conflicting_edge_id) = self
+        .external_edge_ids_by_engine_id
+        .get(&primary_engine_id)
+    {
+        self.errors
+            .duplicate_logical_edges
+            .push(
+                DuplicateLogicalEdge {
+                    edge_id: edge.id,
+                    conflicting_edge_id:
+                        conflicting_edge_id.clone(),
+                    from: edge.from,
+                    to: edge.to,
+                },
+            );
+
+        return;
+    }
+}
+
+
+// -------------------------------------------------------------------------
+// 7. Direction materialization
+// -------------------------------------------------------------------------
+
+match config.direction {
+    Direction::Directed => {
+        let artifact =
+            EdgeBuildArtifact::with_id(
+                edge,
+                source_node_id,
+                target_node_id,
+                primary_engine_id,
+            );
 
         self.insert(artifact);
+    }
+
+    Direction::Undirected => {
+        let reverse_engine_id =
+            Uuid::new_v4();
+
+        let primary_artifact =
+            EdgeBuildArtifact::with_id(
+                edge.clone(),
+                connection.lower_node_id,
+                connection.upper_node_id,
+                primary_engine_id,
+            );
+
+        let reverse_artifact =
+            EdgeBuildArtifact::with_id(
+                edge,
+                connection.upper_node_id,
+                connection.lower_node_id,
+                reverse_engine_id,
+            );
+
+        // Insert the reverse edge first.
+        //
+        // Both internal edges carry the same external ID and insert()
+        // updates edge_ids_by_external_id. Inserting the primary edge
+        // last ensures that the external -> engine mapping points to
+        // the primary edge.
+        self.insert(reverse_artifact);
+        self.insert(primary_artifact);
+    }
+}
     }
 
 
