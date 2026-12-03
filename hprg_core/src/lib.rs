@@ -1088,9 +1088,7 @@ impl GraphBuilder {
         &mut self,
         edges: Edges,
     ) -> Result<GraphBuildState, GraphError> {
-        let internal_edge_capacity = self
-            .configs
-            .internal_edge_capacity(edges.len());
+        let internal_edge_capacity = edges.len();
 
         let node_ids_by_external_id = self
             .node_ids_by_external_id
