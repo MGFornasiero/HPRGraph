@@ -1,4 +1,4 @@
-use std::{fmt, fs::OpenOptions, hash::Hash, ops::Mul, str::pattern::SearchStep::Match};
+use std::{fmt, fs::OpenOptions, hash::Hash, ops::Mul}; #, str::pattern::SearchStep::Match
 
 use ahash::{AHashMap, AHashSet};
 use fastbloom::BloomFilter;
@@ -196,22 +196,22 @@ impl GraphConfig {
         GraphConfig { direction: Direction::default(), multiplicity: Multiplicity::default(), temporal: TemporalMode::default(),allow_loop:true }
     }
 
-    pub fn temporal_constraint(self,time_attribute:Option<ZonedDateTime>) -> Result<Option<ZonedDateTime>,GraphError> {
-        match time_attribute {
-            Some(tms) => {
-                match self.temporal {
-                    TemporalMode::Required | TemporalMode::Optional => Ok(Some(time_attribute)),
-                    TemporalMode::Disabled => Err(GraphError::TimeConstraint),
-                }
-            },
-            None => {
-                match self.temporal {
-                    TemporalMode::Disabled | TemporalMode::Optional => Ok(None),
-                    TemporalMode::Required => Err(GraphError::TimeConstraint),
-                }
-            }
-        }
-    }
+    // pub fn temporal_constraint(self,time_attribute:Option<ZonedDateTime>) -> Result<Option<ZonedDateTime>,GraphError> {
+    //     match time_attribute {
+    //         Some(tms) => {
+    //             match self.temporal {
+    //                 TemporalMode::Required | TemporalMode::Optional => Ok(Some(time_attribute)),
+    //                 TemporalMode::Disabled => Err(GraphError::TimeConstraint),
+    //             }
+    //         },
+    //         None => {
+    //             match self.temporal {
+    //                 TemporalMode::Disabled | TemporalMode::Optional => Ok(None),
+    //                 TemporalMode::Required => Err(GraphError::TimeConstraint),
+    //             }
+    //         }
+    //     }
+    // }
 }
 
 // =============================================================================
@@ -852,7 +852,7 @@ impl Default for GraphBuilder {
 
 impl GraphBuilder {
     pub fn new(direction:Direction,multiplicity:Multiplicity,temporal:TemporalMode) -> Self {
-        let gcnf = GraphConfig::new(direction, multiplicity, temporal);
+        let gcnf = GraphConfig::new(direction, multiplicity, temporal,true);
 
         Self {
             building_state: GraphBuildState::Initilize,
@@ -1155,5 +1155,5 @@ impl GraphBuilder {
         Ok(GraphBuildState::EdgesBuilt)
     }
 
-};
+}
 
