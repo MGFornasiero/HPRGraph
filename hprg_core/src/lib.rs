@@ -54,21 +54,6 @@ impl EdgeBuildErrors {
     }
 }
 
-
-
-
-impl EdgeBuildErrors {
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.duplicate_edge_ids.is_empty()
-            && self.invalid_endpoints.is_empty()
-            && self.forbidden_loop_edge_ids.is_empty()
-            && self.missing_timestamp_edge_ids.is_empty()
-            && self.forbidden_timestamp_edge_ids.is_empty()
-    }
-}
-
-
 #[derive(Debug, Clone)]
 pub enum GraphError {
     DuplicateNodeIds(Vec<String>),
