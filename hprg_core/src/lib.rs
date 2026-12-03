@@ -209,6 +209,7 @@ impl GraphConfig {
                     TemporalMode::Disabled | TemporalMode::Optional => Ok(None),
                     TemporalMode::Required => Err(GraphError::TimeConstraint),
                 }
+            }
         }
     }
 }
@@ -1202,7 +1203,4 @@ impl GraphBuilder {
     }
 
 };
-
-
-
 
