@@ -1201,7 +1201,7 @@ impl GraphBuilder {
         Ok(GraphBuildState::EdgesBuilt)
     }
 
-}
+};
 
 
 
