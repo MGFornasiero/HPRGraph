@@ -416,21 +416,6 @@ impl AdjacencyBuilder {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct EdgeBuildErrors {
-    pub duplicate_edge_ids: Vec<String>,
-    pub invalid_endpoints: Vec<InvalidEdgeEndpoint>,
-    pub forbidden_loop_edge_ids: Vec<String>,
-}
-
-impl EdgeBuildErrors {
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.duplicate_edge_ids.is_empty()
-            && self.invalid_endpoints.is_empty()
-            && self.forbidden_loop_edge_ids.is_empty()
-    }
-}
 
 /// Internal representation produced by processing one valid external edge.
 ///
@@ -993,14 +978,6 @@ pub struct ForbiddenLoop {
     pub node_id: String,
 }
 
-
-#[derive(Debug, Clone)]
-pub struct DuplicateLogicalEdge {
-    pub edge_id: String,
-    pub conflicting_edge_id: String,
-    pub from: String,
-    pub to: String,
-}
 
 /// Builds all graph components locally and commits them to its fields only after
 /// a complete validation pass. UUIDs are deliberately retained as internal IDs
