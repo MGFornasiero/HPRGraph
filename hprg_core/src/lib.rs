@@ -115,6 +115,19 @@ impl fmt::Display for GraphError {
 
 impl std::error::Error for GraphError {}
 
+
+#[derive(Debug, Clone)]
+
+pub enum GraphBuildState {
+    Initilize,
+    Setup,
+    Ready,
+    NodesBuilt,
+    EdgesBuilt,
+    ReadyForUse,
+    Aborted,
+}
+
 // =============================================================================
 // External structures
 // =============================================================================
@@ -949,6 +962,8 @@ impl GraphBuilder {
         self.external_node_ids_by_engine_id = Some(external_node_ids_by_engine_id);
         self.nodes_by_id = Some(nodes_by_id);
 
+        self.building_state = GraphBuildState::NodesBuilt,
+
         Ok(GraphBuildState::NodesBuilt)
     }
 
@@ -1191,29 +1206,3 @@ impl GraphBuilder {
 
 
 
-
-
-
-
-fn find_duplicates<T: Eq + Hash>(slice: &[T]) -> Vec<&T> { // genierico ma per ora lo uso solo sugli u64 dell' hash
-    let mut seen = AHashMap::with_capacity(slice.len());
-    let mut duplicates = Vec::new();
-
-    for item in slice {
-        match seen.get_mut(item) {
-            // 1. First time seeing this item
-            None => {
-                seen.insert(item, false);
-            }
-            // 2. Second time seeing it: record it and mark as added
-            Some(already_recorded) if !*already_recorded => {
-                *already_recorded = true;
-                duplicates.push(item);
-            }
-            // 3. Third+ time seeing it: do nothing
-            Some(_) => {}
-        }
-    }
-
-    duplicates
-}
