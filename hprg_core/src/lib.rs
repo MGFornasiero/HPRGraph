@@ -5,7 +5,7 @@ use fastbloom::BloomFilter;
 use jiff::ZonedDateTime;
 use serde_json::{Map, Value};
 use uuid::{Uuid, timestamp};
-use xxhash_rust::xxh3::xxh3_64;
+use xxhash_rust::xxh3::{xxh3_64, xxh3_128};
 
 // =============================================================================
 // Configuration and utilities
@@ -37,12 +37,13 @@ pub struct InvalidEdgeEndpoint {
 pub struct EdgeBuildErrors {
     pub duplicate_edge_ids: Vec<String>,
     pub invalid_endpoints: Vec<InvalidEdgeEndpoint>,
-    
-    // pub missing_timestamp_edge_ids: Vec<String>,
-    // pub forbidden_timestamp_edge_ids: Vec<String>,
-    // pub loop_edge_ids: Vec<String>,
-    // pub duplicate_connection_edge_ids: Vec<String>,
+    pub forbidden_loop_edge_ids: Vec<String>,
+    pub missing_timestamp_edge_ids: Vec<String>,
+    pub forbidden_timestamp_edge_ids: Vec<String>,
+    pub duplicate_logical_edges: Vec<DuplicateLogicalEdge>,
 }
+
+
 
 
 impl EdgeBuildErrors {
@@ -50,6 +51,9 @@ impl EdgeBuildErrors {
     pub fn is_empty(&self) -> bool {
         self.duplicate_edge_ids.is_empty()
             && self.invalid_endpoints.is_empty()
+            && self.forbidden_loop_edge_ids.is_empty()
+            && self.missing_timestamp_edge_ids.is_empty()
+            && self.forbidden_timestamp_edge_ids.is_empty()
     }
 }
 
@@ -196,23 +200,54 @@ impl GraphConfig {
         GraphConfig { direction: Direction::default(), multiplicity: Multiplicity::default(), temporal: TemporalMode::default(),allow_loop:true }
     }
 
-    // pub fn temporal_constraint(self,time_attribute:Option<ZonedDateTime>) -> Result<Option<ZonedDateTime>,GraphError> {
-    //     match time_attribute {
-    //         Some(tms) => {
-    //             match self.temporal {
-    //                 TemporalMode::Required | TemporalMode::Optional => Ok(Some(time_attribute)),
-    //                 TemporalMode::Disabled => Err(GraphError::TimeConstraint),
-    //             }
-    //         },
-    //         None => {
-    //             match self.temporal {
-    //                 TemporalMode::Disabled | TemporalMode::Optional => Ok(None),
-    //                 TemporalMode::Required => Err(GraphError::TimeConstraint),
-    //             }
-    //         }
-    //     }
-    // }
+    #[inline]
+    fn edge_id(
+        &self,
+        from: EngineId,
+        to: EngineId,
+        connection: &Connection,
+    ) -> EngineId {
+        match self.multiplicity {
+            Multiplicity::Multi => {
+                Uuid::new_v4()
+            }
+
+            Multiplicity::Single => {
+                match self.direction {
+                    Direction::Directed => {
+                        deterministic_uuid(from, to)
+                    }
+
+                    Direction::Undirected => {
+                        connection.deterministic_uuid()
+                    }
+                }
+            }
+        }
+    }
+
+    #[inline]
+    fn timestamp_is_valid(
+        &self,
+        timestamp: Option<&ZonedDateTime>,
+    ) -> bool {
+        match self.temporal {
+            TemporalMode::Required => {
+                timestamp.is_some()
+            }
+
+            TemporalMode::Optional => true,
+
+            TemporalMode::Disabled => {
+                timestamp.is_none()
+            }
+        }
+    }
 }
+
+
+
+    
 
 // =============================================================================
 // Internal structures
@@ -330,6 +365,19 @@ impl Connection {
         bytes[16..].copy_from_slice(self.upper_node_id.as_bytes());
         xxh3_64(&bytes)
     }
+
+    #[inline]
+    pub fn deterministic_uuid(&self) -> Uuid {
+        deterministic_uuid(
+            self.lower_node_id,
+            self.upper_node_id,
+        )
+    }
+
+    #[inline]
+    pub fn is_loop(&self) -> bool {
+        self.xor_signature() == 0
+    }
 }
 
 
@@ -368,6 +416,22 @@ impl AdjacencyBuilder {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct EdgeBuildErrors {
+    pub duplicate_edge_ids: Vec<String>,
+    pub invalid_endpoints: Vec<InvalidEdgeEndpoint>,
+    pub forbidden_loop_edge_ids: Vec<String>,
+}
+
+impl EdgeBuildErrors {
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.duplicate_edge_ids.is_empty()
+            && self.invalid_endpoints.is_empty()
+            && self.forbidden_loop_edge_ids.is_empty()
+    }
+}
+
 /// Internal representation produced by processing one valid external edge.
 ///
 /// This structure owns all data moved from the external Edge. It exists only
@@ -384,6 +448,65 @@ struct EdgeBuildArtifact {
     xor_signature: u128,
 }
 
+impl EdgeBuildArtifact {
+    /// Consumes a valid external edge and creates its atomic internal build
+    /// representation.
+    ///
+    /// Endpoint existence must already have been validated and resolved by
+    /// EdgeBuildArtifacts.
+    fn new(
+        edge: Edge,
+        source_node_id: EngineId,
+        target_node_id: EngineId,
+    ) -> Self {
+        Self::with_id(
+            edge,
+            source_node_id,
+            target_node_id,
+            Uuid::new_v4(),
+        )
+    }
+
+    fn with_id(
+        edge: Edge,
+        source_node_id: EngineId,
+        target_node_id: EngineId,
+        engine_id: EngineId,
+    ) -> Self {
+        let Edge {
+            id,
+            from: _,
+            to: _,
+            name,
+            weight,
+            timestamp,
+            properties,
+        } = edge;
+
+        let connection =
+            Connection::new(source_node_id, target_node_id);
+
+        Self {
+            external_id: id,
+            engine_id,
+
+            record: EdgeRecord {
+                from: source_node_id,
+                to: target_node_id,
+                weight,
+                timestamp,
+            },
+
+            data: EdgeData {
+                name,
+                properties,
+            },
+
+            connection_hash: connection.stable_hash(),
+            xor_signature: connection.xor_signature(),
+        }
+    }
+}
 
 /// Final collection of edge-related structures produced by the edge build.
 ///
@@ -406,6 +529,8 @@ struct FinalizedEdgeBuild {
     outgoing_nodes_filter: BloomFilter,
     incident_nodes_filter: BloomFilter,
 }
+
+
 
 
 /// Temporary accumulator used while building all internal edge structures.
@@ -490,7 +615,12 @@ impl<'a> EdgeBuildArtifacts<'a> {
     fn process_edge(
         &mut self,
         edge: Edge,
+        config: &GraphConfig,
     ) {
+        // -------------------------------------------------------------------------
+        // 1. External edge ID uniqueness
+        // -------------------------------------------------------------------------
+
         if !self
             .seen_external_edge_ids
             .insert(edge.id.clone())
@@ -501,6 +631,11 @@ impl<'a> EdgeBuildArtifacts<'a> {
 
             return;
         }
+
+
+        // -------------------------------------------------------------------------
+        // 2. Resolve external node IDs
+        // -------------------------------------------------------------------------
 
         let source_node_id = self
             .node_ids_by_external_id
@@ -538,6 +673,71 @@ impl<'a> EdgeBuildArtifacts<'a> {
 
             return;
         };
+
+
+        // -------------------------------------------------------------------------
+        // 3. Build canonical connection
+        // -------------------------------------------------------------------------
+
+        let connection = Connection::new(
+            source_node_id,
+            target_node_id,
+        );
+
+        let xor_signature =
+            connection.xor_signature();
+
+
+        // -------------------------------------------------------------------------
+        // 4. Loop validation
+        // -------------------------------------------------------------------------
+
+        if !config.allow_loop && xor_signature == 0 {
+            self.errors
+                .forbidden_loop_edge_ids
+                .push(edge.id);
+
+            return;
+        }
+
+
+        // -------------------------------------------------------------------------
+        // 5. TemporalMode validation
+        // -------------------------------------------------------------------------
+
+        match config.temporal {
+            TemporalMode::Required => {
+                if edge.timestamp.is_none() {
+                    self.errors
+                        .missing_timestamp_edge_ids
+                        .push(edge.id);
+
+                    return;
+                }
+            }
+
+            TemporalMode::Optional => {
+                // Both Some(timestamp) and None are valid.
+            }
+
+            TemporalMode::Disabled => {
+                if edge.timestamp.is_some() {
+                    self.errors
+                        .forbidden_timestamp_edge_ids
+                        .push(edge.id);
+
+                    return;
+                }
+            }
+        }
+
+
+        // -------------------------------------------------------------------------
+        // TODO:
+        //
+        // 6. Multiplicity validation and EngineId generation
+        // 7. Direction materialization
+        // -------------------------------------------------------------------------
 
         let artifact = EdgeBuildArtifact::new(
             edge,
@@ -766,55 +966,41 @@ impl<'a> EdgeBuildArtifacts<'a> {
     }
 }
 
-impl EdgeBuildArtifact {
-    /// Consumes a valid external edge and creates its atomic internal build
-    /// representation.
-    ///
-    /// Endpoint existence must already have been validated and resolved by
-    /// EdgeBuildArtifacts.
-    fn new(
-        edge: Edge,
-        source_node_id: EngineId,
-        target_node_id: EngineId,
-    ) -> Self {
-        let Edge {
-            id,
-            from: _,
-            to: _,
-            name,
-            weight,
-            timestamp,
-            properties,
-        } = edge;
 
-        let engine_id = Uuid::new_v4();
+#[derive(Debug, Clone)]
+pub struct DuplicateLogicalEdge {
+    pub edge_id: String,
+    pub conflicting_edge_id: String,
+    pub from: String,
+    pub to: String,
+}
 
-        let connection =
-            Connection::new(source_node_id, target_node_id);
+#[derive(Debug, Clone)]
+pub struct InvalidEdgeTimestamp {
+    pub edge_id: String,
+    pub violation: TemporalViolation,
+}
 
-        Self {
-            external_id: id,
-            engine_id,
+#[derive(Debug, Clone, Copy)]
+pub enum TemporalViolation {
+    RequiredTimestampMissing,
+    TimestampNotAllowed,
+}
 
-            record: EdgeRecord {
-                from: source_node_id,
-                to: target_node_id,
-                weight,
-                timestamp,
-            },
-
-            data: EdgeData {
-                name,
-                properties,
-            },
-
-            connection_hash: connection.stable_hash(),
-            xor_signature: connection.xor_signature(),
-        }
-    }
+#[derive(Debug, Clone)]
+pub struct ForbiddenLoop {
+    pub edge_id: String,
+    pub node_id: String,
 }
 
 
+#[derive(Debug, Clone)]
+pub struct DuplicateLogicalEdge {
+    pub edge_id: String,
+    pub conflicting_edge_id: String,
+    pub from: String,
+    pub to: String,
+}
 
 /// Builds all graph components locally and commits them to its fields only after
 /// a complete validation pass. UUIDs are deliberately retained as internal IDs
@@ -921,202 +1107,33 @@ impl GraphBuilder {
         Ok(GraphBuildState::NodesBuilt)
     }
 
-    // pub fn initialize_edges(
-    //     &mut self,
-    //     edges: Edges,
-    // ) -> Result<GraphBuildState, GraphError> {
-    //     let edge_count = edges.len();
-    //     let node_ids_by_external_id = self
-    //         .node_ids_by_external_id
-    //         .as_ref()
-    //         .ok_or(GraphError::NodesNotInitialized)?;
-
-    //     let mut duplicate_edge_ids = Vec::new();
-    //     let mut invalid_endpoint_edge_ids = Vec::new();
-
-    //     let mut edge_ids_by_external_id =
-    //         ExternalToEngineId::with_capacity(edge_count);
-    //     let mut external_edge_ids_by_engine_id =
-    //         EngineToExternalId::with_capacity(edge_count);
-    //     let mut adjacency_builders = AdjacencyBuilders::with_capacity(node_ids_by_external_id.len());
-    //     let mut edges_by_id = EdgesById::with_capacity(edge_count);
-    //     let mut edge_data_by_id = EdgeDataById::with_capacity(edge_count);
-    //     let mut edges_by_connection_hash =
-    //         EdgesByConnectionHash::with_capacity(edge_count);
-
-    //     // Temporary vectors are retained for this first implementation because
-    //     // Bloom-filter sizing/configuration is still provisional. Once filter
-    //     // configuration is passed into the builder, filters can be populated in
-    //     // the most memory-efficient stage.
-    //     let mut xor_signatures = Vec::with_capacity(edge_count);
-    //     let mut connection_hashes = Vec::with_capacity(edge_count);
-    //     let mut incoming_node_ids = Vec::with_capacity(edge_count);
-    //     let mut outgoing_node_ids = Vec::with_capacity(edge_count);
-
-    //     // Logical checks
-    //         //direction:Direction,
-    //     let multiplicity_checks:Option<Vec<u64>> = match self.configs.multiplicity {
-    //         Multiplicity::Multi => None,
-    //         Multiplicity::Single=> Some(Vec::with_capacity(capacity)) 
-    //     };
-        
-    //         multiplicity:Multiplicity,
-    //         temporal:TemporalMode,
-
-    //     for edge in edges {
-    //         if edge_ids_by_external_id.contains_key(&edge.id) {
-    //             duplicate_edge_ids.push(edge.id);
-    //             continue;
-    //         }
-
-    //         let Some(&source_node_id) = node_ids_by_external_id.get(&edge.from) else {
-    //             invalid_endpoint_edge_ids.push(edge.id);
-    //             continue;
-    //         };
-    //         let Some(&target_node_id) = node_ids_by_external_id.get(&edge.to) else {
-    //             invalid_endpoint_edge_ids.push(edge.id);
-    //             continue;
-    //         };
-
-    //         let edge_id = Uuid::new_v4();
-    //         let connection = Connection::new(source_node_id, target_node_id);
-    //         let xor_signature = connection.xor_signature();
-    //         let connection_hash = connection.stable_hash();
-
-    //         edge_ids_by_external_id.insert(edge.id.clone(), edge_id);
-    //         external_edge_ids_by_engine_id.insert(edge_id, edge.id);
-
-    //         edges_by_id.insert(
-    //             edge_id,
-    //             EdgeRecord {
-    //                 from: source_node_id,
-    //                 to: target_node_id,
-    //                 weight: edge.weight,
-    //                 timestamp: edge.timestamp,
-    //             },
-    //         );
-    //         edge_data_by_id.insert(
-    //             edge_id,
-    //             EdgeData {
-    //                 name: edge.name,
-    //                 properties: edge.properties,
-    //             },
-    //         );
-
-    //         // The adjacency catalogues neighboring nodes only. AHashSet prevents
-    //         // parallel edges from producing duplicate neighbors.
-    //         adjacency_builders
-    //             .entry(source_node_id)
-    //             .or_default()
-    //             .add_outgoing_neighbor(target_node_id);
-    //         adjacency_builders
-    //             .entry(target_node_id)
-    //             .or_default()
-    //             .add_incoming_neighbor(source_node_id);
-
-    //         // Multiple logical edges can share the same direction-independent
-    //         // connection hash. The exact edge records retain the direction.
-    //         edges_by_connection_hash
-    //             .entry(connection_hash)
-    //             .or_default()
-    //             .push(edge_id);
-
-    //         xor_signatures.push(xor_signature);
-    //         connection_hashes.push(connection_hash);
-
-    //         // For source -> target, source has outgoing connectivity and target
-    //         // has incoming connectivity.
-    //         outgoing_node_ids.push(source_node_id);
-    //         incoming_node_ids.push(target_node_id);
-    //     }
-
-    //     if !duplicate_edge_ids.is_empty() {
-    //         return Err(GraphError::DuplicateEdgeIds(duplicate_edge_ids));
-    //     }
-    //     if !invalid_endpoint_edge_ids.is_empty() {
-    //         return Err(GraphError::InvalidEdgeEndpoints(
-    //             invalid_endpoint_edge_ids,
-    //         ));
-    //     }
-
-    //     // TODO: replace fixed bit counts with values provided by GraphBuilder
-    //     // configuration, ideally derived from expected cardinality and the
-    //     // requested false-positive rate.
-    //     let mut xor_connection_filter =
-    //         BloomFilter::with_num_bits(XOR_BLOOM_FILTER_BITS).expected_items(edge_count);
-    //     let mut connection_hash_filter =
-    //         BloomFilter::with_num_bits(CONNECTION_BLOOM_FILTER_BITS).expected_items(edge_count);
-    //     let mut incoming_nodes_filter =
-    //         BloomFilter::with_num_bits(NODE_BLOOM_FILTER_BITS).expected_items(edge_count);
-    //     let mut outgoing_nodes_filter =
-    //         BloomFilter::with_num_bits(NODE_BLOOM_FILTER_BITS).expected_items(edge_count);
-    //     let mut incident_nodes_filter =
-    //         BloomFilter::with_num_bits(NODE_BLOOM_FILTER_BITS).expected_items(edge_count);
-
-    //     xor_connection_filter.insert_all(xor_signatures.iter());
-    //     connection_hash_filter.insert_all(connection_hashes.iter());
-    //     incoming_nodes_filter.insert_all(incoming_node_ids.iter());
-    //     outgoing_nodes_filter.insert_all(outgoing_node_ids.iter());
-    //     incident_nodes_filter.insert_all(
-    //         incoming_node_ids.iter().chain(outgoing_node_ids.iter()),
-    //     );
-
-    //     let adjacencies = adjacency_builders
-    //         .into_iter()
-    //         .map(|(node_id, adjacency_builder)| {
-    //             (node_id, adjacency_builder.into_adjacency())
-    //         })
-    //         .collect();
-
-    //     // Commit all edge-related components together after validation.
-    //     self.edge_ids_by_external_id = Some(edge_ids_by_external_id);
-    //     self.external_edge_ids_by_engine_id = Some(external_edge_ids_by_engine_id);
-    //     self.edges_by_id = Some(edges_by_id);
-    //     self.edge_data_by_id = Some(edge_data_by_id);
-    //     self.adjacencies = Some(adjacencies);
-    //     self.edges_by_connection_hash = Some(edges_by_connection_hash);
-    //     self.xor_connection_filter = Some(xor_connection_filter);
-    //     self.connection_hash_filter = Some(connection_hash_filter);
-    //     self.incoming_nodes_filter = Some(incoming_nodes_filter);
-    //     self.outgoing_nodes_filter = Some(outgoing_nodes_filter);
-    //     self.incident_nodes_filter = Some(incident_nodes_filter);
-
-    //     Ok(GraphBuildState::EdgesBuilt)
-    // }
-
     pub fn initialize_edges(
         &mut self,
         edges: Edges,
     ) -> Result<GraphBuildState, GraphError> {
+        let internal_edge_capacity = self
+            .configs
+            .internal_edge_capacity(edges.len());
 
-        let edge_count = edges.len();
-
-        // Nodes must already exist because EdgeBuildArtifacts only borrows
-        // the external-to-engine node ID mapping.
         let node_ids_by_external_id = self
             .node_ids_by_external_id
             .as_ref()
             .ok_or(GraphError::NodesNotInitialized)?;
 
-        // Temporary accumulator for the complete edge build.
         let mut artifacts = EdgeBuildArtifacts::new(
             node_ids_by_external_id,
-            edge_count,
+            internal_edge_capacity,
         );
 
-        // Each external Edge is consumed.
-        // Validation errors are collected internally instead of stopping
-        // the build at the first invalid edge.
         for edge in edges {
-            artifacts.process_edge(edge);
+            artifacts.process_edge(
+                edge,
+                &self.configs,
+            );
         }
 
-        // Finalization fails if any validation error was collected.
-        // Otherwise it materializes adjacencies and Bloom filters and
-        // returns all completed edge structures.
         let finalized = artifacts.finalize()?;
 
-        // Commit only after the complete build has succeeded.
         self.edge_ids_by_external_id =
             Some(finalized.edge_ids_by_external_id);
 
@@ -1157,3 +1174,20 @@ impl GraphBuilder {
 
 }
 
+#[inline]
+fn deterministic_uuid(
+    first_node_id: EngineId,
+    second_node_id: EngineId,
+) -> Uuid {
+    let mut bytes = [0_u8; 32];
+
+    bytes[..16]
+        .copy_from_slice(first_node_id.as_bytes());
+
+    bytes[16..]
+        .copy_from_slice(second_node_id.as_bytes());
+
+    let hash = xxh3_128(&bytes);
+
+    Uuid::from_bytes(hash.to_be_bytes())
+}
