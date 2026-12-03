@@ -814,53 +814,6 @@ impl EdgeBuildArtifact {
     }
 }
 
-impl EdgeBuildArtifact {
-    /// Consumes a valid external edge and creates its atomic internal build
-    /// representation.
-    ///
-    /// Endpoint existence must already have been validated and resolved by
-    /// EdgeBuildArtifacts.
-    fn new(
-        edge: Edge,
-        source_node_id: EngineId,
-        target_node_id: EngineId,
-    ) -> Self {
-        let Edge {
-            id,
-            from: _,
-            to: _,
-            name,
-            weight,
-            timestamp,
-            properties,
-        } = edge;
-
-        let engine_id = Uuid::new_v4();
-
-        let connection =
-            Connection::new(source_node_id, target_node_id);
-
-        Self {
-            external_id: id,
-            engine_id,
-
-            record: EdgeRecord {
-                from: source_node_id,
-                to: target_node_id,
-                weight,
-                timestamp,
-            },
-
-            data: EdgeData {
-                name,
-                properties,
-            },
-
-            connection_hash: connection.stable_hash(),
-            xor_signature: connection.xor_signature(),
-        }
-    }
-}
 
 
 /// Builds all graph components locally and commits them to its fields only after
@@ -963,7 +916,7 @@ impl GraphBuilder {
         self.external_node_ids_by_engine_id = Some(external_node_ids_by_engine_id);
         self.nodes_by_id = Some(nodes_by_id);
 
-        self.building_state = GraphBuildState::NodesBuilt,
+        self.building_state = GraphBuildState::NodesBuilt;
 
         Ok(GraphBuildState::NodesBuilt)
     }
