@@ -32,6 +32,15 @@ pub struct InvalidEdgeEndpoint {
     pub missing_to: bool,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct EdgeBuildErrors {
+    pub duplicate_edge_ids: Vec<String>,
+    pub invalid_endpoints: Vec<InvalidEdgeEndpoint>,
+    pub forbidden_loop_edge_ids: Vec<String>,
+    pub missing_timestamp_edge_ids: Vec<String>,
+    pub forbidden_timestamp_edge_ids: Vec<String>,
+    pub duplicate_logical_edges: Vec<DuplicateLogicalEdge>,
+}
 
 impl EdgeBuildErrors {
     #[inline]
