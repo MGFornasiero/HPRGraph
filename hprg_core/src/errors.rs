@@ -116,7 +116,5 @@ impl fmt::Display for GraphError {
 }
 
 
-impl std::error::Error for GraphError {}
+//impl std::error::Error for GraphError {}
 
-
-#[derive(Debug, Clone)]
