@@ -63,6 +63,7 @@ pub enum GraphError {
     EdgeBuildFailed(EdgeBuildErrors),
 
     NodesNotInitialized,
+    EdgesNotInitialized,
     NodeCreation,
     EdgeCreation,
     FindingEdge,
