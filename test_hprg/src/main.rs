@@ -292,7 +292,7 @@ fn main() {
     // Build Graph
     // ---------------------------------------------------------------------
 
-    graph = g_builder.build();
+    let graph = g_builder.build();
 
     println!(
         "\nGraph:\n{:#?}",
