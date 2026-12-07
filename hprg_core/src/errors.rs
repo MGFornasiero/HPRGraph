@@ -73,6 +73,9 @@ pub enum GraphError {
     Loop,
     GenericError,
     TimeConstraint,
+
+    UserIdNotFound,
+    InternalIdNotFound,
 }
 
 

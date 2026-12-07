@@ -298,4 +298,22 @@ fn main() {
         "\nGraph:\n{:#?}",
         graph
     );
+
+    let node_id = graph
+        .interface
+        .get_node_engine_id("54324")?;
+
+    println!(
+        "\nEngine ID for node 54324:\n{:#?}",
+        node_id
+    );
+
+    let adjacency = graph
+        .core
+        .get_adjacency(node_id);
+
+    println!(
+        "\nAdjacency for node 54324:\n{:#?}",
+        adjacency
+    );
 }

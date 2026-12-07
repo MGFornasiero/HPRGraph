@@ -317,13 +317,61 @@ pub struct Interface {
     pub edge_engine_to_external: EngineToExternalId,
 }
 
+impl Interface {
+    #[inline]
+    pub fn get_node_engine_id(
+        &self,
+        external_id: &str,
+    ) -> Result<&EngineId, GraphError> {
+        self.node_external_to_engine
+            .get(external_id)
+            .ok_or(GraphError::EngineIdNotFound)
+    }
+
+
+    #[inline]
+    pub fn get_node_external_id(
+        &self,
+        engine_id: &EngineId,
+    ) -> Result<&str, GraphError> {
+        self.node_engine_to_external
+            .get(engine_id)
+            .map(String::as_str)
+            .ok_or(GraphError::ExternalIdNotFound)
+    }
+
+
+    #[inline]
+    pub fn get_edge_engine_id(
+        &self,
+        external_id: &str,
+    ) -> Result<&EngineId, GraphError> {
+        self.edge_external_to_engine
+            .get(external_id)
+            .ok_or(GraphError::EngineIdNotFound)
+    }
+
+
+    #[inline]
+    pub fn get_edge_external_id(
+        &self,
+        engine_id: &EngineId,
+    ) -> Result<&str, GraphError> {
+        self.edge_engine_to_external
+            .get(engine_id)
+            .map(String::as_str)
+            .ok_or(GraphError::ExternalIdNotFound)
+    }
+}
+
+
 #[derive(Debug, Clone)]
 pub struct Metadata {
     pub nodes_by_id: NodesById,
     pub edge_data_by_id: EdgeDataById,
 }
 
-#[derive(Debug)] // valutare altri derive: Debug, Clone,  PartialEq, Eq, Hash
+#[derive(Debug)] // valutare altri derive in itinere
 pub struct CoreGraph {
     pub configs: GraphConfig,
 
@@ -338,6 +386,65 @@ pub struct CoreGraph {
     pub outgoing_nodes_filter: BloomFilter,
     pub incident_nodes_filter: BloomFilter,
 }
+
+impl CoreGraph {
+    /// Returns the adjacency associated with a node.
+    ///
+    /// The incident-node Bloom filter is used first as a fast negative check.
+    #[inline]
+    pub fn get_adjacency(
+        &self,
+        node_id: &EngineId,
+    ) -> Option<&Adjacency> {
+        if !self.possible_neighbours(node_id) {
+            return None;
+        }
+
+        self.adjacencies.get(node_id)
+    }
+
+
+    /// Returns whether the node may have at least one incoming or outgoing
+    /// neighbour.
+    ///
+    /// False means definitely no neighbours.
+    /// True means possibly, due to Bloom-filter false positives.
+    #[inline]
+    pub fn possible_neighbours(
+        &self,
+        node_id: &EngineId,
+    ) -> bool {
+        self.incident_nodes_filter.contains(node_id)
+    }
+
+
+    /// Returns whether the node may have at least one incoming neighbour.
+    ///
+    /// False means definitely no incoming neighbours.
+    /// True means possibly, due to Bloom-filter false positives.
+    #[inline]
+    pub fn possible_incoming_neighbours(
+        &self,
+        node_id: &EngineId,
+    ) -> bool {
+        self.incoming_nodes_filter.contains(node_id)
+    }
+
+
+    /// Returns whether the node may have at least one outgoing neighbour.
+    ///
+    /// False means definitely no outgoing neighbours.
+    /// True means possibly, due to Bloom-filter false positives.
+    #[inline]
+    pub fn possible_outgoing_neighbours(
+        &self,
+        node_id: &EngineId,
+    ) -> bool {
+        self.outgoing_nodes_filter.contains(node_id)
+    }
+}
+
+
 
 #[derive(Debug)]
 pub struct Graph {
