@@ -4,6 +4,9 @@ use hprg_core::{
     Nodes,
     Edges,
     GraphBuilder,
+    Direction,
+    Multiplicity,
+    TemporalMode,
 };
 
 fn main() {
