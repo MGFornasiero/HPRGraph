@@ -229,17 +229,61 @@ fn main() {
         edgel2,
     ];
 
-    // println!("Nodes:\n{:#?}", nodes);
-    // println!("Edges:\n{:#?}", edges);
+    // let mut g_builder:GraphBuilder =GraphBuilder::default();
 
-    let mut g_builder:GraphBuilder =GraphBuilder::default();
+    // let nodeconstruction = g_builder.initialize_nodes(nodes);
+    // println!("Construction:\n{:#?}", nodeconstruction);
 
-    let nodeconstruction = g_builder.initialize_nodes(nodes);
-    println!("Construction:\n{:#?}", nodeconstruction);
+    // let edgeconstruction = g_builder.initialize_edges(edges);
+    // println!("Construction:\n{:#?}", edgeconstruction);
 
-    let edgeconstruction = g_builder.initialize_edges(edges);
-    println!("Construction:\n{:#?}", edgeconstruction);
+    // println!("\n{:#?}", g_builder);    
 
-    println!("\n{:#?}", g_builder);    
+    // ---------------------------------------------------------------------
+    // GRAPH CONFIGURATION
+    // ---------------------------------------------------------------------
+
+    let mut g_builder = GraphBuilder::new(
+        Direction::Directed,
+        Multiplicity::Multi,
+        TemporalMode::Optional,
+    );
+
+
+    // ---------------------------------------------------------------------
+    // BUILD NODES
+    // ---------------------------------------------------------------------
+
+    let node_construction =
+        g_builder.initialize_nodes(nodes);
+
+    println!(
+        "\nNode construction:\n{:#?}",
+        node_construction
+    );
+
+
+    // ---------------------------------------------------------------------
+    // BUILD EDGES
+    // ---------------------------------------------------------------------
+
+    let edge_construction =
+        g_builder.initialize_edges(edges);
+
+    println!(
+        "\nEdge construction:\n{:#?}",
+        edge_construction
+    );
+
+
+    // ---------------------------------------------------------------------
+    // BUILDER STATE
+    // ---------------------------------------------------------------------
+
+    println!(
+        "\nGraph builder:\n{:#?}",
+        g_builder
+    );
+
 
 }
