@@ -46,10 +46,12 @@ use crate::errors::{
 pub enum GraphBuildState {
     Initialize,
     Setup,
-    Ready,
+    
     NodesBuilt,
     EdgesBuilt,
+
     ReadyForUse,
+    Ready,
     Aborted,
 }
 
@@ -691,26 +693,162 @@ impl<'a> EdgeBuildArtifacts<'a> {
 /// to keep ID stability across future persisted and partially materialized graphs.
 #[derive(Debug)]
 pub struct GraphBuilder {
+    /// Current state of the graph construction process.
+    ///
+    /// Tracks the builder lifecycle from initialization to the point where
+    /// all structures are ready to be materialized into the final graph.
     building_state: GraphBuildState,
-    configs:GraphConfig,
 
+    /// Business-level graph configuration used while translating the external
+    /// representation into the internal directed multigraph representation.
+    ///
+    /// It controls:
+    /// - directed vs undirected input semantics;
+    /// - single-edge vs multiedge semantics;
+    /// - temporal constraints;
+    /// - self-loop allowance.
+    configs: GraphConfig,
+
+
+    // =========================================================================
+    // Interface
+    // =========================================================================
+
+    /// Maps each external node identifier to the corresponding technical
+    /// EngineId used internally by the graph engine.
+    ///
+    /// Final destination: Interface::node_external_to_engine.
     node_ids_by_external_id: Option<ExternalToEngineId>,
+
+    /// Reverse node identifier mapping.
+    ///
+    /// Maps each internal EngineId back to the external node identifier
+    /// exposed by the graph interface.
+    ///
+    /// Final destination: Interface::node_engine_to_external.
     external_node_ids_by_engine_id: Option<EngineToExternalId>,
+
+    /// Maps each external edge identifier to its primary technical EngineId.
+    ///
+    /// For representations that materialize additional internal edges
+    /// (for example an undirected edge represented by two directed edges),
+    /// this mapping identifies the primary edge associated with the external
+    /// edge.
+    ///
+    /// Final destination: Interface::edge_external_to_engine.
     edge_ids_by_external_id: Option<ExternalToEngineId>,
+
+    /// Reverse edge identifier mapping.
+    ///
+    /// Maps internal edge EngineIds back to their external edge identifier.
+    /// This also allows auxiliary internal edges materialized by the builder
+    /// to be associated with the corresponding external edge.
+    ///
+    /// Final destination: Interface::edge_engine_to_external.
     external_edge_ids_by_engine_id: Option<EngineToExternalId>,
 
+
+    // =========================================================================
+    // Metadata
+    // =========================================================================
+
+    /// Optional descriptive data associated with nodes.
+    ///
+    /// Keyed by the node EngineId so metadata can be joined to computational
+    /// results without requiring the core graph to carry business attributes.
+    ///
+    /// Currently contains NodeData such as:
+    /// - optional node name;
+    /// - optional free-form properties.
+    ///
+    /// Final destination: Metadata::nodes.
     nodes_by_id: Option<NodesById>,
-    edges_by_id: Option<EdgesById>,
+
+    /// Optional descriptive data associated with edges.
+    ///
+    /// Keyed by the edge EngineId and intended to enrich graph outputs without
+    /// participating directly in graph calculations.
+    ///
+    /// Currently contains EdgeData such as:
+    /// - optional edge name;
+    /// - optional free-form properties.
+    ///
+    /// Final destination: Metadata::edges.
     edge_data_by_id: Option<EdgeDataById>,
+
+
+    // =========================================================================
+    // Core graph
+    // =========================================================================
+
+    /// Internal computational edge records indexed by their EngineId.
+    ///
+    /// Contains the structural and computational information required by the
+    /// engine, currently including:
+    /// - source EngineId;
+    /// - target EngineId;
+    /// - optional weight;
+    /// - optional timestamp.
+    ///
+    /// Final destination: CoreGraph.
+    edges_by_id: Option<EdgesById>,
+
+    /// Traversal-oriented adjacency representation.
+    ///
+    /// For each node EngineId it stores incoming and outgoing neighboring
+    /// EngineIds. Parallel edges do not duplicate neighbors here; exact edges
+    /// are resolved through the connection index when required.
+    ///
+    /// Final destination: CoreGraph.
     adjacencies: Option<Adjacencies>,
+
+    /// Maps a stable direction-independent connection hash to the internal
+    /// EngineIds of the edges associated with that node pair.
+    ///
+    /// Used as a compact candidate index. Exact edge records remain the source
+    /// of truth when direction or edge identity must be verified.
+    ///
+    /// Final destination: CoreGraph.
     edges_by_connection_hash: Option<EdgesByConnectionHash>,
 
-    // Probabilistic screening layers. False positives are accepted; every
-    // positive result that requires certainty is followed by an exact lookup.
+
+    // =========================================================================
+    // Core graph probabilistic indexes
+    // =========================================================================
+
+    /// Very cheap probabilistic screening filter based on the XOR signature
+    /// of the EngineIds forming a connection.
+    ///
+    /// False positives are accepted; a positive result must be followed by an
+    /// exact lookup when certainty is required.
+    ///
+    /// Final destination: CoreGraph.
     xor_connection_filter: Option<BloomFilter>,
+
+    /// Probabilistic filter over stable connection hashes.
+    ///
+    /// Used to quickly reject node pairs for which no indexed connection is
+    /// expected to exist before accessing the exact connection index.
+    ///
+    /// Final destination: CoreGraph.
     connection_hash_filter: Option<BloomFilter>,
+
+    /// Probabilistic filter containing EngineIds of nodes having at least one
+    /// incoming edge.
+    ///
+    /// Final destination: CoreGraph.
     incoming_nodes_filter: Option<BloomFilter>,
+
+    /// Probabilistic filter containing EngineIds of nodes having at least one
+    /// outgoing edge.
+    ///
+    /// Final destination: CoreGraph.
     outgoing_nodes_filter: Option<BloomFilter>,
+
+    /// Probabilistic filter containing EngineIds of nodes incident to at least
+    /// one edge, regardless of direction.
+    ///
+    /// Final destination: CoreGraph.
     incident_nodes_filter: Option<BloomFilter>,
 }
 
@@ -853,5 +991,137 @@ impl GraphBuilder {
 
         Ok(GraphBuildState::EdgesBuilt)
     }
+
+
 }
 
+
+
+impl GraphBuilder {
+
+    // =========================================================================
+    // Implementazioni per generare il grafo per il motore
+    // =========================================================================
+
+    fn build_interface(
+        &mut self,
+    ) -> Result<Interface, GraphError> {
+
+        let interface = Interface {
+            node_external_to_engine: self
+                .node_ids_by_external_id
+                .take()
+                .ok_or(GraphError::NodesNotInitialized)?,
+
+            node_engine_to_external: self
+                .external_node_ids_by_engine_id
+                .take()
+                .ok_or(GraphError::NodesNotInitialized)?,
+
+            edge_external_to_engine: self
+                .edge_ids_by_external_id
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            edge_engine_to_external: self
+                .external_edge_ids_by_engine_id
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+        };
+
+        Ok(interface)
+    }
+
+
+    fn build_metadata(
+        &mut self,
+    ) -> Result<Metadata, GraphError> {
+
+        let metadata = Metadata {
+            nodes_by_id: self
+                .nodes_by_id
+                .take()
+                .ok_or(GraphError::NodesNotInitialized)?,
+
+            edge_data_by_id: self
+                .edge_data_by_id
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+        };
+
+        Ok(metadata)
+    }
+
+
+    fn build_core(
+        &mut self,
+    ) -> Result<CoreGraph, GraphError> {
+
+        let core = CoreGraph {
+            configs: self.configs.clone(),
+
+            edges_by_id: self
+                .edges_by_id
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            adjacencies: self
+                .adjacencies
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            edges_by_connection_hash: self
+                .edges_by_connection_hash
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            xor_connection_filter: self
+                .xor_connection_filter
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            connection_hash_filter: self
+                .connection_hash_filter
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            incoming_nodes_filter: self
+                .incoming_nodes_filter
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            outgoing_nodes_filter: self
+                .outgoing_nodes_filter
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+
+            incident_nodes_filter: self
+                .incident_nodes_filter
+                .take()
+                .ok_or(GraphError::EdgesNotInitialized)?,
+        };
+
+        Ok(core)
+    }
+
+
+    pub fn build(
+        mut self,
+    ) -> Result<Graph, GraphError> {
+
+        let interface =
+            self.build_interface()?;
+
+        let metadata =
+            self.build_metadata()?;
+
+        let core =
+            self.build_core()?;
+
+        Ok(Graph {
+            interface,
+            metadata,
+            core,
+        })
+    }
+}

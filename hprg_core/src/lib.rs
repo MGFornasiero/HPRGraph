@@ -304,5 +304,35 @@ impl Connection {
 }
 
 
+    
 
+#[derive(Debug, Clone)]
+pub struct Interface {
+    pub node_external_to_engine: ExternalToEngineId,
+    pub node_engine_to_external: EngineToExternalId,
 
+    pub edge_external_to_engine: ExternalToEngineId,
+    pub edge_engine_to_external: EngineToExternalId,
+}
+
+#[derive(Debug, Clone)]
+pub struct Metadata {
+    pub nodes_by_id: NodesById,
+    pub edge_data_by_id: EdgeDataById,
+}
+
+#[derive(Debug)] // valutare altri derive: Debug, Clone,  PartialEq, Eq, Hash
+pub struct CoreGraph {
+    pub configs: GraphConfig,
+
+    pub edges_by_id: EdgesById,
+    pub adjacencies: Adjacencies,
+    pub edges_by_connection_hash: EdgesByConnectionHash,
+
+    pub xor_connection_filter: BloomFilter,
+    pub connection_hash_filter: BloomFilter,
+
+    pub incoming_nodes_filter: BloomFilter,
+    pub outgoing_nodes_filter: BloomFilter,
+    pub incident_nodes_filter: BloomFilter,
+}
