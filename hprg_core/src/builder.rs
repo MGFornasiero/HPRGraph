@@ -26,6 +26,11 @@ use crate::{
     CONNECTION_BLOOM_FILTER_BITS,
     NODE_BLOOM_FILTER_BITS,
     XOR_BLOOM_FILTER_BITS,
+
+    Metadata, 
+    Interface, 
+    CoreGraph, 
+    Graph, 
 };
 
 use crate::errors::{

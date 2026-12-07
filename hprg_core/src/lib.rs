@@ -336,3 +336,12 @@ pub struct CoreGraph {
     pub outgoing_nodes_filter: BloomFilter,
     pub incident_nodes_filter: BloomFilter,
 }
+
+#[derive(Debug)]
+pub struct Graph {
+    pub interface: Interface,
+    pub metadata: Metadata,
+    pub core: CoreGraph,
+}
+
+
