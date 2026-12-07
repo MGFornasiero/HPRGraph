@@ -294,4 +294,8 @@ fn main() {
 
     graph = g_builder.build()
 
+    println!(
+        "\nGraph:\n{:#?}",
+        graph
+    );
 }
