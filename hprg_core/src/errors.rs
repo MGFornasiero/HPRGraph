@@ -75,7 +75,7 @@ pub enum GraphError {
     TimeConstraint,
 
     UserIdNotFound,
-    EngineIdNotFound
+    EngineIdNotFound,
     ExternalIdNotFound,
     InternalIdNotFound,
 }
