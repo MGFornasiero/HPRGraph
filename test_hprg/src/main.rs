@@ -301,7 +301,7 @@ fn main() {
 
     let node_id = graph
         .interface
-        .get_node_engine_id("54324")?;
+        .get_node_engine_id("54324").unwrap();
 
     println!(
         "\nEngine ID for node 54324:\n{:#?}",
