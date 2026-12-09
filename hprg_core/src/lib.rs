@@ -102,21 +102,10 @@ const XOR_BLOOM_FILTER_BITS: usize = 1_024;
 const CONNECTION_BLOOM_FILTER_BITS: usize = 1_024;
 const NODE_BLOOM_FILTER_BITS: usize = 1_024;
 
-pub type Properties = Map<String, Value>;
-pub type EngineId = Uuid;
-
-pub type LinkList = Vec<Link>;
-pub type ConnectionList = Vec<Connection>;
-
-
 
 // =============================================================================
 // Internal structures
 // =============================================================================
-
-
-
-
 
 #[derive(Debug, Clone)]
 pub struct EdgeRecord {
@@ -130,18 +119,6 @@ impl EdgeRecord {
     pub fn new(from: EngineId, to: EngineId, weight: Option<f64>, timestamp: Option<ZonedDateTime>) ->Self {
         EdgeRecord { from, to, weight, timestamp }
     }
-
-    // fn new_cnfcompliant(from: EngineId, to: EngineId, weight: Option<f64>, timestamp: Option<ZonedDateTime>,gconf:GraphConfig) -> Result<Vec<Self>,GraphError> {
-    //     let sanitized_timestamp = gconf.temporal_constraint(timestamp)?;
-    //     let edgeout = vec![EdgeRecord { 
-    //         from, 
-    //         to, 
-    //         weight, 
-    //         sanitized_timestamp
-    //     }];
-
-    //     Ok(edgeout)
-    // }
 }
 
 

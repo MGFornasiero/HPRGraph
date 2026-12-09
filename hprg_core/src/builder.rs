@@ -10,7 +10,6 @@ use crate::{
     Edge,
     EdgeData,
     EdgeDataById,
-    EdgeRecord,
     Edges,
     EdgesByConnectionHash,
     EdgesById,
@@ -32,6 +31,8 @@ use crate::{
     CoreGraph, 
     Graph, 
 };
+
+use crate::core_graph::EdgeRecord;
 
 use crate::errors::{
     DuplicateLogicalEdge,

@@ -16,7 +16,12 @@ use crate::{
 pub type EdgesById = AHashMap<EngineId, EdgeRecord>;
 pub type EdgesByConnectionHash = AHashMap<u64, Vec<EngineId>>;
 
-
+pub struct EdgeRecord {
+    pub from: EngineId,
+    pub to: EngineId,
+    pub weight: Option<f64>,
+    pub timestamp: Option<ZonedDateTime>,
+}
 
 #[derive(Debug)] // valutare altri derive in itinere
 pub struct CoreGraph {
