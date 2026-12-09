@@ -310,15 +310,7 @@ impl Connection {
 
 
 
-/// Neighbor-only adjacency optimized for traversal.
-///
-/// Parallel edges between the same pair of nodes do not duplicate the neighbor:
-/// their IDs are catalogued in `EdgesByConnectionHash` instead.
-#[derive(Debug, Clone)]
-pub struct Adjacency {
-    pub incoming_neighbors: Vec<EngineId>,
-    pub outgoing_neighbors: Vec<EngineId>,
-}
+
 
 /// Direction-dependent node pair used for connection lookup and screening.
 ///
