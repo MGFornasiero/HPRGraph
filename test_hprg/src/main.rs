@@ -366,6 +366,117 @@ fn main() {
         graph.core.possible_link(&link),
     );
 
+    // ---------------------------------------------------------------------
+    // TEST ADJACENCY VIEW
+    // ---------------------------------------------------------------------
+
+    let adjacencyw = graph
+        .core
+        .get_adjacency_view(node_id)
+        .unwrap();
+
+    println!("\nAdjacency view:\n{:#?}", adjacencyw);
+
+
+    // ---------------------------------------------------------------------
+    // TEST DIRECTIONAL ITERATORS
+    // ---------------------------------------------------------------------
+
+    println!("\n--- Incoming connections iterator ---");
+
+    for connection in adjacencyw.iter_incoming_connections() {
+        println!("{:?}", connection);
+    }
+
+    println!("\n--- Outgoing connections iterator ---");
+
+    for connection in adjacencyw.iter_outgoing_connections() {
+        println!("{:?}", connection);
+    }
+
+    println!("\n--- Incoming links iterator ---");
+
+    for link in adjacencyw.iter_incoming_links() {
+        println!("{:?}", link);
+    }
+
+    println!("\n--- Outgoing links iterator ---");
+
+    for link in adjacencyw.iter_outgoing_links() {
+        println!("{:?}", link);
+    }
+
+
+    // ---------------------------------------------------------------------
+    // TEST DIRECTIONAL MATERIALIZATION
+    // ---------------------------------------------------------------------
+
+    println!(
+        "\nIncoming connections:\n{:#?}",
+        adjacencyw.to_incoming_connections()
+    );
+
+    println!(
+        "\nOutgoing connections:\n{:#?}",
+        adjacencyw.to_outgoing_connections()
+    );
+
+    println!(
+        "\nIncoming links:\n{:#?}",
+        adjacencyw.to_incoming_links()
+    );
+
+    println!(
+        "\nOutgoing links:\n{:#?}",
+        adjacencyw.to_outgoing_links()
+    );
+
+
+    // ---------------------------------------------------------------------
+    // TEST COMPLETE VIEWS
+    // ---------------------------------------------------------------------
+
+    let connections = adjacencyw.to_connections();
+
+    println!(
+        "\nComplete ConnectionView:\n{:#?}",
+        connections
+    );
+
+    let links = adjacencyw.to_links();
+
+    println!(
+        "\nComplete LinkView:\n{:#?}",
+        links
+    );
+
+
+    // ---------------------------------------------------------------------
+    // CHECK ITERATOR / MATERIALIZATION CONSISTENCY
+    // ---------------------------------------------------------------------
+
+    assert_eq!(
+        connections.incoming,
+        adjacencyw.iter_incoming_connections().collect::<Vec<_>>()
+    );
+
+    assert_eq!(
+        connections.outgoing,
+        adjacencyw.iter_outgoing_connections().collect::<Vec<_>>()
+    );
+
+    assert_eq!(
+        links.incoming,
+        adjacencyw.iter_incoming_links().collect::<Vec<_>>()
+    );
+
+    assert_eq!(
+        links.outgoing,
+        adjacencyw.iter_outgoing_links().collect::<Vec<_>>()
+    );
+
+    println!("\nAll adjacency conversion checks passed.");
+
     
 }
 
