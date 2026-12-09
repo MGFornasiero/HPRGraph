@@ -320,13 +320,13 @@ fn main() {
         adjacency
     );
 
-    let connection = graph.interface.resolve_connection("54321", "54324")?;
+    let connection = graph.interface.resolve_connection("54321", "54324").unwrap();
     println!(
         "\nConnection for 54324 -> 54321:\n{:#?}",
         &connection
     );
 
-    let link = graph.interface.resolve_link( "54324","54321")?;
+    let link = graph.interface.resolve_link( "54324","54321").unwrap();
     println!(
         "\nLink for 54324 -> 54321:\n{:#?}",
         &link
