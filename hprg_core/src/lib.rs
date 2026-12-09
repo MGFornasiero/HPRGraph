@@ -243,10 +243,10 @@ pub struct Adjacency {
 }
 
 impl Adjacency {
-    pub fn get_incoming_neighbors(&self) -> Vec<EngineId> {
+    pub fn get_incoming_neighbors(&self) -> &[EngineId] {
         &self.incoming_neighbors
     }
-    pub fn get_outgoing_neighbors(&self) -> Vec<EngineId> {
+    pub fn get_outgoing_neighbors(&self) -> &[EngineId] {
         &self.outgoing_neighbors
     }
 }
