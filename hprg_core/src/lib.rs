@@ -306,6 +306,117 @@ impl Connection {
 }
 
 
+
+
+
+
+/// Neighbor-only adjacency optimized for traversal.
+///
+/// Parallel edges between the same pair of nodes do not duplicate the neighbor:
+/// their IDs are catalogued in `EdgesByConnectionHash` instead.
+#[derive(Debug, Clone)]
+pub struct Adjacency {
+    pub incoming_neighbors: Vec<EngineId>,
+    pub outgoing_neighbors: Vec<EngineId>,
+}
+
+/// Direction-dependent node pair used for connection lookup and screening.
+///
+/// Unlike Connection, Link preserves the original direction of its endpoints.
+///
+/// Both EngineIds are owned values, allowing Link to be used independently
+/// of the lifetime of the structures from which the IDs were obtained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Link {
+    pub from_node_id: EngineId,
+    pub to_node_id: EngineId,
+}
+
+
+impl Link {
+
+    /// Creates a directed link between two internal node IDs.
+    ///
+    /// The original endpoint order is preserved without canonicalization.
+    /// EngineId implements Copy, so no heap allocation is required.
+    #[inline]
+    pub fn new(
+        from: EngineId,
+        to: EngineId,
+    ) -> Self {
+        Self {
+            from_node_id: from,
+            to_node_id: to,
+        }
+    }
+
+    pub fn get_from(&self)-> &EngineId {
+        &self.from_node_id
+    }
+
+    pub fn get_to(&self)-> &EngineId {
+        &self.to_node_id
+    }
+
+
+    /// Computes a direction-independent XOR signature of the endpoints.
+    ///
+    /// The signature is used for probabilistic connection screening.
+    /// Since XOR is commutative, reversing the link produces the same value.
+    ///
+    /// A zero signature identifies a self-loop.
+    #[inline]
+    pub fn xor_signature(&self) -> u128 {
+        self.from_node_id.as_u128()
+            ^ self.to_node_id.as_u128()
+    }
+
+
+    /// Computes a stable, direction-independent hash of the node pair.
+    ///
+    /// The endpoints are temporarily ordered before hashing, producing
+    /// the same result as Connection::stable_hash().
+    ///
+    /// This allows a directed Link to access the shared connection index
+    /// without constructing a separate Connection instance.
+    ///
+    /// The original direction remains available through from_node_id
+    /// and to_node_id for subsequent exact edge verification.
+    ///
+    /// Hash collisions are possible and must not be treated as proof
+    /// that a matching connection exists.
+    #[inline]
+    pub fn stable_hash(&self) -> u64 {
+        let mut bytes = [0_u8; 32];
+
+        if self.from_node_id <= self.to_node_id {
+            bytes[..16]
+                .copy_from_slice(self.from_node_id.as_bytes());
+
+            bytes[16..]
+                .copy_from_slice(self.to_node_id.as_bytes());
+        } else {
+            bytes[..16]
+                .copy_from_slice(self.to_node_id.as_bytes());
+
+            bytes[16..]
+                .copy_from_slice(self.from_node_id.as_bytes());
+        }
+
+        xxh3_64(&bytes)
+    }
+
+
+    /// Returns true if both endpoints identify the same node.
+    ///
+    /// A self-loop is detected when the XOR signature equals zero.
+    /// This check is exact and independent of link direction.
+    #[inline]
+    pub fn is_loop(&self) -> bool {
+        self.xor_signature() == 0
+    }
+}
+
     
 
 #[derive(Debug, Clone)]
@@ -362,6 +473,48 @@ impl Interface {
             .map(String::as_str)
             .ok_or(GraphError::ExternalIdNotFound)
     }
+
+    /// Resolves two external node IDs into a canonical internal Connection.
+    ///
+    /// The resulting Connection is direction-independent and does not
+    /// imply that an edge actually exists between the nodes.
+    #[inline]
+    pub fn resolve_connection(
+        &self,
+        first_node: &str,
+        second_node: &str,
+    ) -> Result<Connection, GraphError> {
+        let first_node_id = self.get_node_engine_id(first_node)?;
+        let second_node_id = self.get_node_engine_id(second_node)?;
+
+        Ok(Connection::new(
+            *first_node_id,
+            *second_node_id,
+        ))
+    }
+
+    /// Resolves two external node IDs into a directed internal Link.
+    ///
+    /// Unlike Connection, Link preserves the original endpoint order:
+    /// from identifies the source node and to identifies the target node.
+    ///
+    /// The resulting Link does not imply that an edge actually exists.
+    #[inline]
+    pub fn resolve_link(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Link, GraphError> {
+        let from_node_id = self.get_node_engine_id(from)?;
+        let to_node_id = self.get_node_engine_id(to)?;
+
+        Ok(Link::new(
+            *from_node_id,
+            *to_node_id,
+        ))
+    }    
+
+
 }
 
 
@@ -442,6 +595,38 @@ impl CoreGraph {
     ) -> bool {
         self.outgoing_nodes_filter.contains(node_id)
     }
+
+
+    pub fn possible_connection(&self,connection: Connection) -> bool {
+        self.connection_hash_filter.contains(&connection.stable_hash())
+    }
+
+    /// Screening optimized for sparse graphs.
+    ///
+    /// Checks node connectivity before computing the connection hash.
+    #[inline]
+    fn possible_link_sparsegraph(&self, link: &Link) -> bool {
+        self.possible_incoming_neighbours(&link.to_node_id)
+            && self.possible_outgoing_neighbours(&link.from_node_id)
+            && self.connection_hash_filter.contains(&link.stable_hash())
+    }
+
+
+    /// Screening optimized for highly connected graphs.
+    ///
+    /// Checks the connection hash first, avoiding node-level Bloom lookups
+    /// when the node pair is not connected.
+    #[inline]
+    fn possible_link_connectedgraph(&self, link: &Link) -> bool {
+        self.connection_hash_filter.contains(&link.stable_hash())
+            && self.possible_incoming_neighbours(&link.to_node_id)
+            && self.possible_outgoing_neighbours(&link.from_node_id)
+    }
+
+    pub fn possible_link(&self,link: &Link) -> bool { //per ora solo alias di possible link per i grafi connessi
+        self.possible_link_connectedgraph(link)
+    }
+
 }
 
 

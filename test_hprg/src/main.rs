@@ -1,3 +1,5 @@
+use std::println;
+
 use hprg_core::{
     Node,
     Edge,
@@ -317,4 +319,53 @@ fn main() {
         "\nAdjacency for node 54324:\n{:#?}",
         adjacency
     );
+
+    let connection = graph.interface.resolve_connection("54321", "54324")?;
+    println!(
+        "\nConnection for 54324 -> 54321:\n{:#?}",
+        &connection
+    );
+
+    let link = graph.interface.resolve_link( "54324","54321")?;
+    println!(
+        "\nLink for 54324 -> 54321:\n{:#?}",
+        &link
+    );
+
+    // ---------------------------------------------------------------------
+    // TEST CORE GRAPH - BLOOM FILTERS
+    // ---------------------------------------------------------------------
+
+    println!("\n========== BLOOM FILTER TESTS ==========");
+
+    // Node connectivity screening
+    println!(
+        "\nNode {:?}:\n\
+        Possible neighbours: {}\n\
+        Possible incoming neighbours: {}\n\
+        Possible outgoing neighbours: {}",
+        node_id,
+        graph.core.possible_neighbours(node_id),
+        graph.core.possible_incoming_neighbours(node_id),
+        graph.core.possible_outgoing_neighbours(node_id),
+    );
+
+    // Connection screening (direction-independent)
+    println!(
+        "\nConnection {:?}:\n\
+        Possible connection: {}",
+        connection,
+        graph.core.possible_connection(connection),
+    );
+
+    // Link screening (direction-dependent)
+    println!(
+        "\nLink {:?}:\n\
+        Possible link: {}",
+        link,
+        graph.core.possible_link(&link),
+    );
+
+    
 }
+
