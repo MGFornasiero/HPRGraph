@@ -1,5 +1,7 @@
 use std::fmt;
 
+impl std::error::Error for GraphError {}
+
 #[derive(Debug, Clone)]
 pub struct InvalidEdgeEndpoint {
     pub edge_id: String,

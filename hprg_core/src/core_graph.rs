@@ -1,0 +1,141 @@
+use ahash::AHashMap;
+use fastbloom::BloomFilter;
+
+use crate::{
+    EngineId,
+    EdgeRecord,
+    GraphConfig,
+    Adjacencies,
+    Adjacency,
+    AdjacencyView,
+    Connection,
+    Link,
+};
+
+
+pub type EdgesById = AHashMap<EngineId, EdgeRecord>;
+pub type EdgesByConnectionHash = AHashMap<u64, Vec<EngineId>>;
+
+
+
+#[derive(Debug)] // valutare altri derive in itinere
+pub struct CoreGraph {
+    pub configs: GraphConfig,
+
+    pub edges_by_id: EdgesById,
+    pub adjacencies: Adjacencies,
+    pub edges_by_connection_hash: EdgesByConnectionHash,
+
+    pub xor_connection_filter: BloomFilter,
+    pub connection_hash_filter: BloomFilter,
+
+    pub incoming_nodes_filter: BloomFilter,
+    pub outgoing_nodes_filter: BloomFilter,
+    pub incident_nodes_filter: BloomFilter,
+}
+
+impl CoreGraph {
+    /// Returns the adjacency associated with a node.
+    ///
+    /// The incident-node Bloom filter is used first as a fast negative check.
+    #[inline]
+    pub fn get_adjacency(
+        &self,
+        node_id: &EngineId,
+    ) -> Option<&Adjacency> {
+        if !self.possible_neighbours(node_id) {
+            return None;
+        }
+
+        self.adjacencies.get(node_id)
+    }
+
+    /// Returns a read-only adjacency view for the requested node.
+    ///
+    /// The returned view borrows its data from the graph and the supplied
+    /// node identifier. No adjacency data is copied.
+    #[inline]
+    pub fn get_adjacency_view<'a>(
+        &'a self,
+        node_id: &'a EngineId,
+    ) -> Option<AdjacencyView<'a>> {
+        let adjacency = self.get_adjacency(node_id)?;
+
+        Some(AdjacencyView::new(
+            node_id,
+            adjacency,
+        ))
+    }
+
+
+    /// Returns whether the node may have at least one incoming or outgoing
+    /// neighbour.
+    ///
+    /// False means definitely no neighbours.
+    /// True means possibly, due to Bloom-filter false positives.
+    #[inline]
+    pub fn possible_neighbours(
+        &self,
+        node_id: &EngineId,
+    ) -> bool {
+        self.incident_nodes_filter.contains(node_id)
+    }
+
+
+    /// Returns whether the node may have at least one incoming neighbour.
+    ///
+    /// False means definitely no incoming neighbours.
+    /// True means possibly, due to Bloom-filter false positives.
+    #[inline]
+    pub fn possible_incoming_neighbours(
+        &self,
+        node_id: &EngineId,
+    ) -> bool {
+        self.incoming_nodes_filter.contains(node_id)
+    }
+
+
+    /// Returns whether the node may have at least one outgoing neighbour.
+    ///
+    /// False means definitely no outgoing neighbours.
+    /// True means possibly, due to Bloom-filter false positives.
+    #[inline]
+    pub fn possible_outgoing_neighbours(
+        &self,
+        node_id: &EngineId,
+    ) -> bool {
+        self.outgoing_nodes_filter.contains(node_id)
+    }
+
+
+    pub fn possible_connection(&self,connection: Connection) -> bool {
+        self.connection_hash_filter.contains(&connection.stable_hash())
+    }
+
+    /// Screening optimized for sparse graphs.
+    ///
+    /// Checks node connectivity before computing the connection hash.
+    #[inline]
+    fn possible_link_sparsegraph(&self, link: &Link) -> bool {
+        self.possible_incoming_neighbours(&link.to_node_id)
+            && self.possible_outgoing_neighbours(&link.from_node_id)
+            && self.connection_hash_filter.contains(&link.stable_hash())
+    }
+
+
+    /// Screening optimized for highly connected graphs.
+    ///
+    /// Checks the connection hash first, avoiding node-level Bloom lookups
+    /// when the node pair is not connected.
+    #[inline]
+    fn possible_link_connectedgraph(&self, link: &Link) -> bool {
+        self.connection_hash_filter.contains(&link.stable_hash())
+            && self.possible_incoming_neighbours(&link.to_node_id)
+            && self.possible_outgoing_neighbours(&link.from_node_id)
+    }
+
+    pub fn possible_link(&self,link: &Link) -> bool { //per ora solo alias di possible link per i grafi connessi
+        self.possible_link_connectedgraph(link)
+    }
+
+}
