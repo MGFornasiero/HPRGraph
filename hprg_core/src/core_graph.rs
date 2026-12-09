@@ -1,9 +1,9 @@
 use ahash::AHashMap;
 use fastbloom::BloomFilter;
+use jiff::ZonedDateTime;
 
 use crate::{
     EngineId,
-    EdgeRecord,
     GraphConfig,
     Adjacencies,
     Adjacency,
@@ -16,11 +16,36 @@ use crate::{
 pub type EdgesById = AHashMap<EngineId, EdgeRecord>;
 pub type EdgesByConnectionHash = AHashMap<u64, Vec<EngineId>>;
 
+/// Internal computational representation of a directed edge.
+///
+/// Stores the source and target EngineIds together with optional
+/// computational attributes.
+///
+/// Descriptive attributes such as name and properties are stored
+/// separately in Metadata.
+#[derive(Debug, Clone)]
 pub struct EdgeRecord {
     pub from: EngineId,
     pub to: EngineId,
     pub weight: Option<f64>,
     pub timestamp: Option<ZonedDateTime>,
+}
+
+impl EdgeRecord {
+    #[inline]
+    pub fn new(
+        from: EngineId,
+        to: EngineId,
+        weight: Option<f64>,
+        timestamp: Option<ZonedDateTime>,
+    ) -> Self {
+        Self {
+            from,
+            to,
+            weight,
+            timestamp,
+        }
+    }
 }
 
 #[derive(Debug)] // valutare altri derive in itinere

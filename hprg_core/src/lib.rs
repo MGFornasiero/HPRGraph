@@ -107,20 +107,6 @@ const NODE_BLOOM_FILTER_BITS: usize = 1_024;
 // Internal structures
 // =============================================================================
 
-#[derive(Debug, Clone)]
-pub struct EdgeRecord {
-    pub from: EngineId,
-    pub to: EngineId,
-    pub weight: Option<f64>,
-    pub timestamp: Option<ZonedDateTime>,
-}
-
-impl EdgeRecord {
-    pub fn new(from: EngineId, to: EngineId, weight: Option<f64>, timestamp: Option<ZonedDateTime>) ->Self {
-        EdgeRecord { from, to, weight, timestamp }
-    }
-}
-
 
 
 #[derive(Debug)]
