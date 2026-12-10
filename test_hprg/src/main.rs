@@ -11,7 +11,7 @@ use hprg_core::{
     TemporalMode,
 };
 
-use hprg_core::parallel_bfs;
+use hprg_core::basic_bfs;
 
 fn main() {
 
@@ -472,10 +472,10 @@ fn main() {
     println!("\nAll adjacency conversion checks passed.");
 
     // ---------------------------------------------------------------------
-    // BFS Base
+    // BFS e DFS Base
     // ---------------------------------------------------------------------
 
-    let visited = parallel_bfs(
+    let visited = basic_bfs(
         &graph,
         "54324",
         4,
@@ -489,6 +489,25 @@ fn main() {
     for node_id in visited {
         println!("{:?}", node_id);
     }
+
+    drop(visited);
+
+    let visited = basic_dfs(
+        &graph,
+        "54324",
+        4,
+    ).unwrap();
+
+    println!(
+        "\nParallel DFS visited {} nodes:",
+        visited.len()
+    );
+
+    for node_id in visited {
+        println!("{:?}", node_id);
+    }
     
+
+
 }
 

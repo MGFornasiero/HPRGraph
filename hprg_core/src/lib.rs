@@ -307,7 +307,7 @@ impl LocalWork {
 /// 4. Newly registered nodes form the next frontier.
 ///
 /// Returns the EngineIds of all discovered nodes.
-pub fn parallel_bfs<G>(
+pub fn basic_bfs<G>(
     graph: &G,
     start_external_id: &str,
     worker_count: usize,
@@ -437,6 +437,134 @@ where
 }
 
 // DFS
+
+/// Performs a basic parallel depth-first-oriented traversal using Rayon.
+///
+/// Each logical worker owns an independent LocalWork containing:
+/// - the set of visited nodes;
+/// - the stack of nodes waiting for processing.
+///
+/// Nodes are assigned deterministically using node_partition().
+///
+/// Each worker processes its local pending nodes in LIFO order.
+/// Newly discovered nodes are routed to their owning workers after
+/// the parallel processing phase.
+///
+/// Returns all discovered EngineIds.
+///
+/// This is a parallel reachability traversal with local DFS ordering.
+/// It does not guarantee the global discovery order of a sequential DFS.
+///
+/// No traversal tree, predecessors, or discovery/completion times
+/// are constructed.
+pub fn basic_dfs<G>(
+    graph: &G,
+    start_external_id: &str,
+    worker_count: usize,
+) -> Result<Vec<EngineId>, GraphError>
+where
+    G: GraphNodeLookup + GraphAdjacency + Sync,
+{
+    // ---------------------------------------------------------------------
+    // 1. Validate worker count
+    // ---------------------------------------------------------------------
+
+    if worker_count == 0 {
+        return Err(GraphError::GenericError);
+    }
+
+    // ---------------------------------------------------------------------
+    // 2. Resolve starting node
+    // ---------------------------------------------------------------------
+
+    let start_node_id =
+        graph.resolve_node(start_external_id)?;
+
+    // ---------------------------------------------------------------------
+    // 3. Initialize logical workers
+    // ---------------------------------------------------------------------
+
+    let mut workers: Vec<LocalWork> = (0..worker_count)
+        .map(|_| LocalWork::new())
+        .collect();
+
+    let start_owner = node_partition(
+        &start_node_id,
+        worker_count,
+    );
+
+    workers[start_owner].register(start_node_id);
+
+    let mut visited_nodes = vec![start_node_id];
+
+    // ---------------------------------------------------------------------
+    // 4. Parallel traversal
+    // ---------------------------------------------------------------------
+
+    while workers.iter().any(|worker| !worker.is_empty()) {
+
+        let discovered: Result<Vec<Vec<EngineId>>, GraphError> =
+            workers
+                .par_iter_mut()
+                .map(|local_work| {
+
+                    let mut discovered_nodes = Vec::new();
+
+                    // Process all nodes currently available in the
+                    // local stack, using LIFO extraction.
+                    //
+                    // Nodes discovered during this phase are collected
+                    // for subsequent routing to their owning workers.
+
+                    while let Some(node_id) =
+                        local_work.next_dfs()
+                    {
+                        let adjacency =
+                            graph.get_adjacency_view(&node_id)?;
+
+                        if let Some(adjacency) = adjacency {
+
+                            for link in adjacency.iter_outgoing_links() {
+                                discovered_nodes.push(
+                                    link.to_node_id
+                                );
+                            }
+                        }
+                    }
+
+                    Ok(discovered_nodes)
+                })
+                .collect();
+
+        let discovered = discovered?;
+
+        // -----------------------------------------------------------------
+        // 5. Route discovered nodes to their owning logical workers
+        // -----------------------------------------------------------------
+
+        for worker_results in discovered {
+
+            for node_id in worker_results {
+
+                let owner = node_partition(
+                    &node_id,
+                    worker_count,
+                );
+
+                if workers[owner].register(node_id) {
+                    visited_nodes.push(node_id);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 6. Return discovered nodes
+    // ---------------------------------------------------------------------
+
+    Ok(visited_nodes)
+}
+
 
 // Dijkstra’s Algorithm
 
