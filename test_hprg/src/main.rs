@@ -493,8 +493,6 @@ fn main() {
         println!("{:?}", node_id);
     }
 
-    drop(visited);
-
     let visited = basic_dfs(
         &graph,
         "54324",
