@@ -11,6 +11,8 @@ use hprg_core::{
     TemporalMode,
 };
 
+use hprg_core::parallel_bfs;
+
 fn main() {
 
     // ---------------------------------------------------------------------
