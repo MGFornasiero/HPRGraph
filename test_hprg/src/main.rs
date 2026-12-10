@@ -488,7 +488,7 @@ fn main() {
         &graph,
         "54324",
         4,
-    )?;
+    ).unwrap();
 
     println!(
         "\nParallel BFS visited {} nodes:",
