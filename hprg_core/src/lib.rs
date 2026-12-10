@@ -61,6 +61,8 @@ pub use metadata::{
 
 pub use core_graph::{
     CoreGraph,
+    EdgeRecord,
+    EdgeView,
     EdgesById,
     EdgesByConnectionHash,
 };
@@ -142,6 +144,80 @@ pub trait GraphAdjacency {
     ) -> Result<Option<AdjacencyView<'a>>, GraphError>;
 }
 
+/// Provides read-only access to graph edges.
+///
+/// Supports lookup by internal edge ID, directed Link,
+/// or direction-independent Connection.
+///
+/// Lookup operations preserve parallel edges and return
+/// borrowed EdgeRecords through EdgeView.
+pub trait GraphEdgeLookup {
+
+    /// Retrieves an edge by its internal EngineId.
+    ///
+    /// Returns an error if the requested EngineId cannot be resolved.
+    fn get_edge(
+        &self,
+        edge_id: &EngineId,
+    ) -> Result<EdgeView<'_>, GraphError>;
+
+
+    /// Retrieves all edges matching a directed Link.
+    ///
+    /// Returns an empty collection when no matching edges exist.
+    /// Errors indicate lookup or internal consistency failures.
+    fn get_link_edges(
+        &self,
+        link: &Link,
+    ) -> Result<Vec<EdgeView<'_>>, GraphError>;
+
+
+    /// Retrieves all edges associated with a Connection.
+    ///
+    /// Both directions and all parallel edges are included.
+    ///
+    /// Returns an empty collection when no matching edges exist.
+    fn get_connection_edges(
+        &self,
+        connection: &Connection,
+    ) -> Result<Vec<EdgeView<'_>>, GraphError>;
+}
+
+/// Provides lazy traversal over incoming and outgoing graph edges.
+///
+/// Implementations preserve parallel edges and return borrowed
+/// EdgeRecords without materializing intermediate collections.
+pub trait GraphEdgeTraversal {
+
+    /// Lazily iterates over all outgoing edges of a node.
+    ///
+    /// An existing node without outgoing edges produces an empty iterator.
+    ///
+    /// Errors may occur during initialization or iteration.
+    fn iter_outgoing_edges(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<
+        impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_,
+        GraphError,
+    >;
+
+
+    /// Lazily iterates over all incoming edges of a node.
+    ///
+    /// An existing node without incoming edges produces an empty iterator.
+    ///
+    /// Errors may occur during initialization or iteration.
+    fn iter_incoming_edges(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<
+        impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_,
+        GraphError,
+    >;
+}
+
+
 
 // =============================================================================
 // Internal structures
@@ -181,6 +257,86 @@ impl GraphAdjacency for Graph {
         self.core.get_adjacency_view(node_id)
     }
 }
+
+impl GraphEdgeLookup for Graph {
+
+    /// Retrieves an edge from the computational core.
+    #[inline]
+    fn get_edge(
+        &self,
+        edge_id: &EngineId,
+    ) -> Result<EdgeView<'_>, GraphError> {
+        self.core.get_edge(edge_id)
+    }
+
+
+    /// Retrieves all directed edges matching a Link.
+    ///
+    /// Bloom screening and exact endpoint verification
+    /// are performed by CoreGraph.
+    #[inline]
+    fn get_link_edges(
+        &self,
+        link: &Link,
+    ) -> Result<Vec<EdgeView<'_>>, GraphError> {
+        self.core.get_link_edges(link)
+    }
+
+
+    /// Retrieves all edges associated with a Connection.
+    ///
+    /// Both directions and parallel edges are preserved.
+    #[inline]
+    fn get_connection_edges(
+        &self,
+        connection: &Connection,
+    ) -> Result<Vec<EdgeView<'_>>, GraphError> {
+        self.core.get_connection_edges(connection)
+    }
+}
+
+impl GraphEdgeTraversal for Graph {
+
+    /// Returns a lazy iterator over outgoing edges.
+    ///
+    /// Node existence is validated through Interface before
+    /// delegating traversal to CoreGraph.
+    #[inline]
+    fn iter_outgoing_edges(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<
+        impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_,
+        GraphError,
+    > {
+        self.interface
+            .get_node_external_id(node_id)
+            .map_err(|_| GraphError::FindingNodeId)?;
+
+        self.core.iter_outgoing_edges(node_id)
+    }
+
+
+    /// Returns a lazy iterator over incoming edges.
+    ///
+    /// Node existence is validated through Interface before
+    /// delegating traversal to CoreGraph.
+    #[inline]
+    fn iter_incoming_edges(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<
+        impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_,
+        GraphError,
+    > {
+        self.interface
+            .get_node_external_id(node_id)
+            .map_err(|_| GraphError::FindingNodeId)?;
+
+        self.core.iter_incoming_edges(node_id)
+    }
+}
+
 
 // utilità per il partizionamento
 fn node_partition( // Versione di base migliorabile
@@ -567,6 +723,24 @@ where
 
 
 // Dijkstra’s Algorithm
+
+//verifica preliminare
+/// Collects the EngineIds of all outgoing edges of a node.
+///
+/// Works with any graph implementing GraphEdgeTraversal.
+pub fn collect_outgoing_edge_ids<G>(
+    graph: &G,
+    node_id: &EngineId,
+) -> Result<Vec<EngineId>, GraphError>
+where
+    G: GraphEdgeTraversal,
+{
+    graph
+        .iter_outgoing_edges(node_id)?
+        .map(|edge| edge.map(|view| view.edge_id))
+        .collect()
+}
+// Il passo successivo sarà definire lo stato locale per gli algoritmi pesati, mantenendo il parallelismo Rayon e il partizionamento degli UUID già introdotti.
 
 // A (A-Star) Search
 

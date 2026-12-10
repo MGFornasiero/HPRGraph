@@ -13,7 +13,8 @@ use hprg_core::{
 
 use hprg_core::{
     basic_bfs,
-    basic_dfs
+    basic_dfs,
+    collect_outgoing_edge_ids,
 };
 
 fn main() {
@@ -508,7 +509,69 @@ fn main() {
         println!("{:?}", node_id);
     }
     
+    // ---------------------------------------------------------------------
+    // TEST EDGE LOOKUP
+    // ---------------------------------------------------------------------
+
+    println!("\n========== EDGE LOOKUP ==========");
+
+    let connection_edges = graph
+        .core
+        .get_connection_edges(&connection)
+        .unwrap();
+
+    println!(
+        "\nConnection edges:\n{:#?}",
+        connection_edges
+    );
+
+    let link_edges = graph
+        .core
+        .get_link_edges(&link)
+        .unwrap();
+
+    println!(
+        "\nLink edges:\n{:#?}",
+        link_edges
+    );
 
 
+    // ---------------------------------------------------------------------
+    // TEST EDGE TRAVERSAL
+    // ---------------------------------------------------------------------
+
+    println!("\n========== EDGE TRAVERSAL ==========");
+
+    println!("\nOutgoing edges:");
+    for edge in graph.core.iter_outgoing_edges(node_id).unwrap() {
+        println!("{:#?}", edge.unwrap());
+    }
+
+    println!("\nIncoming edges:");
+    for edge in graph.core.iter_incoming_edges(node_id).unwrap() {
+        println!("{:#?}", edge.unwrap());
+    }
+
+    // ---------------------------------------------------------------------
+    // TEST GENERIC GRAPH EDGE TRAVERSAL
+    // ---------------------------------------------------------------------
+
+    let outgoing_edge_ids = collect_outgoing_edge_ids(&graph, node_id).unwrap();
+
+    println!("\nOutgoing edge IDs for node 54324:");
+    for edge_id in &outgoing_edge_ids {
+        println!("{:#?}", edge_id);
+    }
+
+    // Compare the generic trait-based API with the concrete CoreGraph API.
+    let direct_edge_ids: Vec<_> = graph
+        .core
+        .iter_outgoing_edges(node_id)
+        .unwrap()
+        .map(|edge| edge.unwrap().edge_id)
+        .collect();
+
+    assert_eq!(outgoing_edge_ids, direct_edge_ids);
+    println!("\nOutgoing edge ID checks passed.");
 }
 

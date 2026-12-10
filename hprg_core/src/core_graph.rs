@@ -49,6 +49,18 @@ impl EdgeRecord {
     }
 }
 
+/// Read-only view of an internal directed edge.
+///
+/// The EngineId is copied, while the EdgeRecord is borrowed
+/// directly from CoreGraph.
+///
+/// No EdgeRecord data is cloned or allocated.
+#[derive(Debug, Clone, Copy)]
+pub struct EdgeView<'a> {
+    pub edge_id: EngineId,
+    pub record: &'a EdgeRecord,
+}
+
 #[derive(Debug)] // valutare altri derive in itinere
 pub struct CoreGraph {
     pub configs: GraphConfig,
@@ -178,4 +190,249 @@ impl CoreGraph {
         self.possible_link_connectedgraph(link)
     }
 
+
+    // =========================================================================
+    // Direct edge lookup
+    // =========================================================================
+
+    /// Returns an internal edge by its EngineId.
+    ///
+    /// The EdgeView borrows the EdgeRecord directly from CoreGraph.
+    ///
+    /// Returns FindingEdgeId when the requested edge does not exist.
+    #[inline]
+    pub fn get_edge(
+        &self,
+        edge_id: &EngineId,
+    ) -> Result<EdgeView<'_>, GraphError> {
+        let record = self
+            .edges_by_id
+            .get(edge_id)
+            .ok_or(GraphError::FindingEdgeId)?;
+
+        Ok(EdgeView {
+            edge_id: *edge_id,
+            record,
+        })
+    }
+
+
+    // =========================================================================
+    // Exact link lookup without Bloom screening
+    // =========================================================================
+
+    /// Iterates over candidate edges matching a directed Link.
+    ///
+    /// Bloom screening is intentionally skipped.
+    ///
+    /// Every candidate is verified against its EdgeRecord.
+    /// Missing edge records produce FindingEdgeId rather than being
+    /// silently discarded.
+    ///
+    /// Parallel edges are preserved.
+    #[inline]
+    fn iter_link_edges_unchecked(
+        &self,
+        link: &Link,
+    ) -> impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_ {
+        let connection_hash = link.stable_hash();
+
+        let from = link.from_node_id;
+        let to = link.to_node_id;
+
+        self.edges_by_connection_hash
+            .get(&connection_hash)
+            .into_iter()
+            .flat_map(|edge_ids| edge_ids.iter())
+            .filter_map(move |edge_id| {
+                match self.get_edge(edge_id) {
+                    Ok(edge) => {
+                        if edge.record.from == from
+                            && edge.record.to == to
+                        {
+                            Some(Ok(edge))
+                        } else {
+                            None
+                        }
+                    }
+
+                    Err(error) => Some(Err(error)),
+                }
+            })
+    }
+
+
+    // =========================================================================
+    // Exact connection lookup without Bloom screening
+    // =========================================================================
+    /// Iterates over candidate edges matching an unordered Connection.
+    ///
+    /// Both directions are accepted.
+    ///
+    /// Missing edge records produce FindingEdgeId.
+    /// Hash collisions are rejected through exact endpoint verification.
+    ///
+    /// Parallel edges are preserved.
+    #[inline]
+    fn iter_connection_edges_unchecked(
+        &self,
+        connection: &Connection,
+    ) -> impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_ {
+        let connection_hash = connection.stable_hash();
+
+        let lower = connection.lower_node_id;
+        let upper = connection.upper_node_id;
+
+        self.edges_by_connection_hash
+            .get(&connection_hash)
+            .into_iter()
+            .flat_map(|edge_ids| edge_ids.iter())
+            .filter_map(move |edge_id| {
+                match self.get_edge(edge_id) {
+                    Ok(edge) => {
+                        let matches =
+                            (edge.record.from == lower
+                                && edge.record.to == upper)
+                            ||
+                            (edge.record.from == upper
+                                && edge.record.to == lower);
+
+                        if matches {
+                            Some(Ok(edge))
+                        } else {
+                            None
+                        }
+                    }
+
+                    Err(error) => Some(Err(error)),
+                }
+            })
+    }
+
+
+    // =========================================================================
+    // Arbitrary link lookup with Bloom screening
+    // =========================================================================
+
+    /// Retrieves all edges matching a directed Link.
+    ///
+    /// Uses Bloom screening before accessing the exact connection index.
+    ///
+    /// Returns:
+    /// - Ok(edges): matching edges, possibly empty;
+    /// - Err(error): an indexed edge could not be retrieved.
+    pub fn get_link_edges(
+        &self,
+        link: &Link,
+    ) -> Result<Vec<EdgeView<'_>>, GraphError> {
+        if !self.possible_link(link) {
+            return Ok(Vec::new());
+        }
+
+        self.iter_link_edges_unchecked(link)
+            .collect::<Result<Vec<_>, GraphError>>()
+    }
+
+
+    // =========================================================================
+    // Arbitrary connection lookup with Bloom screening
+    // =========================================================================
+
+    /// Retrieves all edges associated with a direction-independent Connection.
+    ///
+    /// Both directions and parallel edges are included.
+    ///
+    /// Returns:
+    /// - Ok(edges): matching edges, possibly empty;
+    /// - Err(error): an indexed edge could not be retrieved.
+    pub fn get_connection_edges(
+        &self,
+        connection: &Connection,
+    ) -> Result<Vec<EdgeView<'_>>, GraphError> {
+        if !self.possible_connection(*connection) {
+            return Ok(Vec::new());
+        }
+
+        self.iter_connection_edges_unchecked(connection)
+            .collect::<Result<Vec<_>, GraphError>>()
+    }
+
+
+    // =========================================================================
+    // Outgoing edge traversal
+    // =========================================================================
+
+    /// Lazily iterates over outgoing edges of a node.
+    ///
+    /// Uses known adjacency data without Bloom screening.
+    ///
+    /// An existing node without outgoing edges produces an empty iterator.
+    /// Missing indexed edge records produce FindingEdgeId.
+    ///
+    /// Node existence must be validated by the graph-level API.
+    pub fn iter_outgoing_edges(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<
+        impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_,
+        GraphError,
+    > {
+        let from = *node_id;
+
+        let edges = self.adjacencies
+            .get(node_id)
+            .into_iter()
+            .flat_map(|adjacency| {
+                adjacency.outgoing_neighbors.iter()
+            })
+            .flat_map(move |neighbor| {
+                let link = Link::new(from, *neighbor);
+
+                self.iter_link_edges_unchecked(&link)
+            });
+
+        Ok(edges)
+    }
+
+
+    // =========================================================================
+    // Incoming edge traversal
+    // =========================================================================
+
+    /// Lazily iterates over incoming edges of a node.
+    ///
+    /// Uses known adjacency data without Bloom screening.
+    ///
+    /// An existing node without incoming edges produces an empty iterator.
+    /// Missing indexed edge records produce FindingEdgeId.
+    ///
+    /// Node existence must be validated by the graph-level API.
+    pub fn iter_incoming_edges(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<
+        impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_,
+        GraphError,
+    > {
+        let to = *node_id;
+
+        let edges = self.adjacencies
+            .get(node_id)
+            .into_iter()
+            .flat_map(|adjacency| {
+                adjacency.incoming_neighbors.iter()
+            })
+            .flat_map(move |neighbor| {
+                let link = Link::new(*neighbor, to);
+
+                self.iter_link_edges_unchecked(&link)
+            });
+
+        Ok(edges)
+    }
+
 }
+
+
+
+
