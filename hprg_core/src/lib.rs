@@ -72,6 +72,7 @@ pub use errors::{
     DuplicateLogicalEdge,
 };
 
+use rayon::prelude::*;
 
 // =============================================================================
 // Shared types
@@ -102,6 +103,40 @@ const XOR_BLOOM_FILTER_BITS: usize = 1_024;
 const CONNECTION_BLOOM_FILTER_BITS: usize = 1_024;
 const NODE_BLOOM_FILTER_BITS: usize = 1_024;
 
+// =============================================================================
+//     Graph traits
+// =============================================================================
+
+/// Provides node resolution from external identifiers.
+///
+/// Implementations translate business-level node identifiers into
+/// the internal EngineIds used by graph algorithms.
+pub trait GraphNodeLookup {
+
+    /// Resolves an external node identifier.
+    ///
+    /// Returns the corresponding EngineId if the node exists.
+    fn resolve_node(
+        &self,
+        external_id: &str,
+    ) -> Result<EngineId, GraphError>;
+
+    /// Checks whether an external node identifier exists.
+    ///
+    /// This is a convenience method based on resolve_node().
+    #[inline]
+    fn has_node(&self, external_id: &str) -> bool {
+        self.resolve_node(external_id).is_ok()
+    }
+}
+
+pub trait GraphAdjacency {
+    fn get_adjacency_view<'a>(
+        &'a self,
+        node_id: &'a EngineId,
+    ) -> Result<Option<AdjacencyView<'a>>, GraphError>;
+}
+
 
 // =============================================================================
 // Internal structures
@@ -115,5 +150,299 @@ pub struct Graph {
     pub metadata: Metadata,
     pub core: CoreGraph,
 }
+
+
+impl GraphNodeLookup for Graph {
+
+    #[inline]
+    fn resolve_node(
+        &self,
+        external_id: &str,
+    ) -> Result<EngineId, GraphError> {
+        self.interface
+            .get_node_engine_id(external_id)
+            .copied()
+    }
+}
+
+impl GraphAdjacency for Graph {
+    #[inline]
+    fn get_adjacency_view<'a>(
+        &'a self,
+        node_id: &'a EngineId,
+    ) -> Result<Option<AdjacencyView<'a>>, GraphError> {
+        self.interface.get_node_external_id(node_id)?;
+
+        self.core.get_adjacency_view(node_id)
+    }
+}
+
+// utilità per il partizionamento
+fn node_partition( // Versione di base migliorabile
+    node_id: &EngineId,
+    worker_count: usize,
+) -> usize {
+    debug_assert!(worker_count > 0);
+
+    (xxh3_64(node_id.as_bytes()) % worker_count as u64) as usize
+}
+
+
+use std::collections::VecDeque;
+use ahash::AHashSet;
+
+use crate::EngineId;
+
+
+/// Local traversal state.
+///
+/// Maintains the set of discovered nodes and the queue of nodes
+/// waiting to be processed.
+///
+/// Each node is inserted into the queue at most once.
+#[derive(Debug, Default)]
+pub struct LocalWork {
+    visited: AHashSet<EngineId>,
+    queue: VecDeque<EngineId>,
+}
+
+
+impl LocalWork {
+
+    /// Creates an empty local traversal state.
+    #[inline]
+    pub fn new() -> Self {
+        Self {
+            visited: AHashSet::new(),
+            queue: VecDeque::new(),
+        }
+    }
+
+
+    /// Registers a node if it has not already been discovered.
+    ///
+    /// If the node is new:
+    /// - adds it to the visited set;
+    /// - appends it to the processing queue.
+    ///
+    /// Returns true if the node was newly registered.
+    /// Returns false if the node was already visited.
+    ///
+    /// This method is used both for locally discovered nodes and
+    /// for nodes received from other workers.
+    #[inline]
+    pub fn register(&mut self, node_id: EngineId) -> bool {
+        if self.visited.insert(node_id) {
+            self.queue.push_back(node_id);
+            true
+        } else {
+            false
+        }
+    }
+
+
+    /// Returns the next node using FIFO order.
+    ///
+    /// Suitable for breadth-first traversal (BFS).
+    #[inline]
+    pub fn next_bfs(&mut self) -> Option<EngineId> {
+        self.queue.pop_front()
+    }
+
+
+    /// Returns the next node using LIFO order.
+    ///
+    /// Suitable for depth-first traversal (DFS).
+    #[inline]
+    pub fn next_dfs(&mut self) -> Option<EngineId> {
+        self.queue.pop_back()
+    }
+
+
+    /// Returns true if no nodes are waiting for processing.
+    ///
+    /// The visited set may still contain previously processed nodes.
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.queue.is_empty()
+    }
+
+
+    /// Returns the number of nodes waiting for processing.
+    #[inline]
+    pub fn pending_count(&self) -> usize {
+        self.queue.len()
+    }
+
+
+    /// Returns the number of distinct nodes discovered.
+    #[inline]
+    pub fn visited_count(&self) -> usize {
+        self.visited.len()
+    }
+}
+
+// BFS
+
+/// Performs a parallel breadth-first traversal using Rayon.
+///
+/// Each logical worker owns an independent LocalWork containing:
+/// - the set of visited nodes;
+/// - the queue of nodes waiting for processing.
+///
+/// Nodes are assigned to logical workers through node_partition().
+///
+/// Rayon distributes the computational work across its thread pool.
+/// Logical workers are not permanently bound to physical threads.
+///
+/// The traversal proceeds through synchronized BFS levels:
+/// 1. Each worker processes its current frontier.
+/// 2. Discovered neighbors are collected locally.
+/// 3. The coordinator routes them to their owning workers.
+/// 4. Newly registered nodes form the next frontier.
+///
+/// Returns the EngineIds of all discovered nodes.
+pub fn parallel_bfs<G>(
+    graph: &G,
+    start_external_id: &str,
+    worker_count: usize,
+) -> Result<Vec<EngineId>, GraphError>
+where
+    G: GraphNodeLookup + GraphAdjacency + Sync,
+{
+    // ---------------------------------------------------------------------
+    // 1. Validate worker count
+    // ---------------------------------------------------------------------
+
+    if worker_count == 0 {
+        return Err(GraphError::ParallelWorkerZero);
+    }
+
+    // ---------------------------------------------------------------------
+    // 2. Resolve starting node
+    // ---------------------------------------------------------------------
+
+    let start_node_id =
+        graph.resolve_node(start_external_id)?;
+
+    // ---------------------------------------------------------------------
+    // 3. Initialize logical workers
+    // ---------------------------------------------------------------------
+
+    let mut workers: Vec<LocalWork> = (0..worker_count)
+        .map(|_| LocalWork::new())
+        .collect();
+
+    let start_owner = node_partition(
+        &start_node_id,
+        worker_count,
+    );
+
+    workers[start_owner].register(start_node_id);
+
+    let mut visited_nodes = vec![start_node_id];
+
+    // ---------------------------------------------------------------------
+    // 4. Process synchronized BFS frontiers
+    // ---------------------------------------------------------------------
+
+    while workers.iter().any(|worker| !worker.is_empty()) {
+
+        // Each logical worker processes its own current frontier.
+        //
+        // Rayon schedules these tasks dynamically across the available
+        // physical threads.
+        //
+        // No synchronization is required inside LocalWork because each
+        // parallel task receives exclusive mutable access to its worker.
+
+        let discovered: Result<Vec<Vec<EngineId>>, GraphError> =
+            workers
+                .par_iter_mut()
+                .map(|local_work| {
+
+                    let frontier_size =
+                        local_work.pending_count();
+
+                    let mut discovered_nodes =
+                        Vec::new();
+
+                    // Process only the nodes belonging to the current
+                    // BFS level. Newly discovered nodes are not inserted
+                    // until all workers have completed this phase.
+
+                    for _ in 0..frontier_size {
+
+                        let Some(node_id) =
+                            local_work.next_bfs()
+                        else {
+                            break;
+                        };
+
+                        let adjacency =
+                            graph.get_adjacency_view(&node_id)?;
+
+                        if let Some(adjacency) = adjacency {
+
+                            for link in adjacency.iter_outgoing_links() {
+                                discovered_nodes.push(
+                                    link.to_node_id
+                                );
+                            }
+                        }
+                    }
+
+                    Ok(discovered_nodes)
+                })
+                .collect();
+
+        let discovered = discovered?;
+
+        // -----------------------------------------------------------------
+        // 5. Route discovered nodes to their owning logical workers
+        // -----------------------------------------------------------------
+
+        for worker_results in discovered {
+
+            for node_id in worker_results {
+
+                let owner = node_partition(
+                    &node_id,
+                    worker_count,
+                );
+
+                // Only the owning LocalWork updates its visited set.
+                //
+                // register() returns true only when the node is new.
+                // The node is simultaneously marked visited and queued
+                // for the next BFS level.
+
+                if workers[owner].register(node_id) {
+                    visited_nodes.push(node_id);
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 6. Return all discovered nodes
+    // ---------------------------------------------------------------------
+
+    Ok(visited_nodes)
+}
+
+// DFS
+
+// Dijkstra’s Algorithm
+
+// A (A-Star) Search
+
+// Bellman-Ford
+
+// Topological Sort. Implement using either DFS (reverse post-order) or Kahn’s Algorithm (BFS with node in-degrees)
+
+// Kruskal’s Algorithm (great if you also implement a Disjoint Set / Union-Find data structure) or Prim’s Algorithm
+
+
 
 

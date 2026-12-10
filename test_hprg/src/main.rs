@@ -373,6 +373,7 @@ fn main() {
     let adjacencyw = graph
         .core
         .get_adjacency_view(node_id)
+        .unwrap()
         .unwrap();
 
     println!("\nAdjacency view:\n{:#?}", adjacencyw);
@@ -477,6 +478,24 @@ fn main() {
 
     println!("\nAll adjacency conversion checks passed.");
 
+    // ---------------------------------------------------------------------
+    // BFS Base
+    // ---------------------------------------------------------------------
+
+    let visited = parallel_bfs(
+        &graph,
+        "54324",
+        4,
+    )?;
+
+    println!(
+        "\nParallel BFS visited {} nodes:",
+        visited.len()
+    );
+
+    for node_id in visited {
+        println!("{:?}", node_id);
+    }
     
 }
 

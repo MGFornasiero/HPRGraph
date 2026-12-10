@@ -80,6 +80,8 @@ pub enum GraphError {
     EngineIdNotFound,
     ExternalIdNotFound,
     InternalIdNotFound,
+
+    ParallelWorkerZero,
 }
 
 

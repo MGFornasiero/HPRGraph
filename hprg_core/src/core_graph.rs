@@ -65,20 +65,29 @@ pub struct CoreGraph {
 }
 
 impl CoreGraph {
-    /// Returns the adjacency associated with a node.
+    /// Returns a read-only adjacency view for the requested node.
     ///
-    /// The incident-node Bloom filter is used first as a fast negative check.
+    /// - Ok(Some(view)): adjacency data is available.
+    /// - Ok(None): no adjacency is stored for the node.
+    /// - Err(error): adjacency retrieval failed.
+    ///
+    /// Node existence is not verified by this method.
     #[inline]
-    pub fn get_adjacency(
-        &self,
-        node_id: &EngineId,
-    ) -> Option<&Adjacency> {
-        if !self.possible_neighbours(node_id) {
-            return None;
-        }
+    pub fn get_adjacency_view<'a>(
+        &'a self,
+        node_id: &'a EngineId,
+    ) -> Result<Option<AdjacencyView<'a>>, GraphError> {
+        let adjacency = match self.get_adjacency(node_id) {
+            Some(adjacency) => adjacency,
+            None => return Ok(None),
+        };
 
-        self.adjacencies.get(node_id)
+        Ok(Some(AdjacencyView::new(
+            node_id,
+            adjacency,
+        )))
     }
+
 
     /// Returns a read-only adjacency view for the requested node.
     ///
