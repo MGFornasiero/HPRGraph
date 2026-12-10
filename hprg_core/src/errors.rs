@@ -125,6 +125,16 @@ impl fmt::Display for GraphError {
     }
 }
 
+/// Error returned when a relaxation batch cannot be dispatched.
+///
+/// The original batch is preserved so the caller can retry
+/// or recover the pending work without losing proposals.
+#[derive(Debug)]
+pub enum RelaxationDispatchError {
+    InvalidPartition(RelaxationBatch),
+    ChannelFull(RelaxationBatch),
+    ChannelDisconnected(RelaxationBatch),
+}
 
 //impl std::error::Error for GraphError {}
 

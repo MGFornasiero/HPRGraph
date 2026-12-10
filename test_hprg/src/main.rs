@@ -18,6 +18,8 @@ use hprg_core::{
     LocalDistanceState,
 };
 
+use hprg_core::basic_dijkstra;
+
 fn main() {
 
     // ---------------------------------------------------------------------
@@ -575,28 +577,78 @@ fn main() {
     assert_eq!(outgoing_edge_ids, direct_edge_ids);
     println!("\nOutgoing edge ID checks passed.");
 
+
+
     // ---------------------------------------------------------------------
-    // TEST LOCAL DISTANCE STATE
+    // TEST BASIC DIJKSTRA
     // ---------------------------------------------------------------------
 
-    let mut distances = LocalDistanceState::new();
+    println!("\n========== BASIC DIJKSTRA ==========");
 
-    assert!(distances.relax(*node_id, 15.0));
-    assert!(distances.relax(*node_id, 10.0));
-    assert!(!distances.relax(*node_id, 12.0));
-    assert!(distances.relax(*node_id, 7.0));
+    let start_node = "54324";
 
-    assert_eq!(
-        distances.get_distance(node_id),
-        Some(7.0)
-    );
-
-    assert_eq!(distances.len(), 1);
+    let distances = basic_dijkstra(
+        &graph,
+        start_node,
+    )
+    .unwrap();
 
     println!(
-        "\nLocal distance state:\n{:#?}",
-        distances
+        "\nDijkstra from node {} - {} reachable nodes:",
+        start_node,
+        distances.len()
     );
+
+    // Print distances using external node IDs.
+    for (node_id, distance) in &distances {
+        let external_id = graph
+            .interface
+            .get_node_external_id(node_id)
+            .unwrap();
+
+        println!(
+            "Node: {} | EngineId: {} | Distance: {}",
+            external_id,
+            node_id,
+            distance
+        );
+    }
+
+
+    // ---------------------------------------------------------------------
+    // TEST DIJKSTRA RESULTS
+    // ---------------------------------------------------------------------
+
+    let start_id = graph
+        .interface
+        .get_node_engine_id(start_node)
+        .unwrap();
+
+    assert_eq!(
+        distances.get(start_id),
+        Some(&0.0)
+    );
+
+    // Check that all computed distances are valid.
+    assert!(
+        distances.values().all(|distance| {
+            distance.is_finite() && *distance >= 0.0
+        })
+    );
+
+    // Check a known direct edge from the test dataset:
+    // 54324 -> 54321, weight = 1.0.
+    let target_id = graph
+        .interface
+        .get_node_engine_id("54321")
+        .unwrap();
+
+    assert_eq!(
+        distances.get(target_id),
+        Some(&1.0)
+    );
+
+    println!("\nBasic Dijkstra checks passed.");
 
 
 
