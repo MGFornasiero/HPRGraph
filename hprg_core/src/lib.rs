@@ -191,7 +191,7 @@ fn node_partition( // Versione di base migliorabile
 use std::collections::VecDeque;
 use ahash::AHashSet;
 
-use crate::EngineId;
+// use crate::EngineId;
 
 
 /// Local traversal state.

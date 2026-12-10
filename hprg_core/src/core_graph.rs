@@ -10,6 +10,7 @@ use crate::{
     AdjacencyView,
     Connection,
     Link,
+    GraphError,
 };
 
 
@@ -86,24 +87,6 @@ impl CoreGraph {
             node_id,
             adjacency,
         )))
-    }
-
-
-    /// Returns a read-only adjacency view for the requested node.
-    ///
-    /// The returned view borrows its data from the graph and the supplied
-    /// node identifier. No adjacency data is copied.
-    #[inline]
-    pub fn get_adjacency_view<'a>(
-        &'a self,
-        node_id: &'a EngineId,
-    ) -> Option<AdjacencyView<'a>> {
-        let adjacency = self.get_adjacency(node_id)?;
-
-        Some(AdjacencyView::new(
-            node_id,
-            adjacency,
-        ))
     }
 
 
