@@ -313,15 +313,6 @@ fn main() {
         node_id
     );
 
-    let adjacency = graph
-        .core
-        .get_adjacency(node_id);
-
-    println!(
-        "\nAdjacency for node 54324:\n{:#?}",
-        adjacency
-    );
-
     let connection = graph.interface.resolve_connection("54321", "54324").unwrap();
     println!(
         "\nConnection for 54324 -> 54321:\n{:#?}",
