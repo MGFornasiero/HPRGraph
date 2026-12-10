@@ -11,7 +11,10 @@ use hprg_core::{
     TemporalMode,
 };
 
-use hprg_core::basic_bfs;
+use hprg_core::{
+    basic_bfs,
+    basic_dfs
+};
 
 fn main() {
 
