@@ -225,15 +225,18 @@ impl CoreGraph {
     ///
     /// Bloom screening is intentionally skipped.
     ///
+    /// The Link is passed by value to avoid borrowing temporary objects.
+    ///
     /// Every candidate is verified against its EdgeRecord.
     /// Missing edge records produce FindingEdgeId rather than being
     /// silently discarded.
     ///
     /// Parallel edges are preserved.
+    /// No intermediate collections are allocated.
     #[inline]
     fn iter_link_edges_unchecked(
         &self,
-        link: &Link,
+        link: Link,
     ) -> impl Iterator<Item = Result<EdgeView<'_>, GraphError>> + '_ {
         let connection_hash = link.stable_hash();
 
@@ -329,7 +332,7 @@ impl CoreGraph {
             return Ok(Vec::new());
         }
 
-        self.iter_link_edges_unchecked(link)
+        self.iter_link_edges_unchecked(*link)
             .collect::<Result<Vec<_>, GraphError>>()
     }
 
@@ -388,7 +391,7 @@ impl CoreGraph {
             .flat_map(move |neighbor| {
                 let link = Link::new(from, *neighbor);
 
-                self.iter_link_edges_unchecked(&link)
+                self.iter_link_edges_unchecked(link)
             });
 
         Ok(edges)
@@ -425,7 +428,7 @@ impl CoreGraph {
             .flat_map(move |neighbor| {
                 let link = Link::new(*neighbor, to);
 
-                self.iter_link_edges_unchecked(&link)
+                self.iter_link_edges_unchecked(link)
             });
 
         Ok(edges)
