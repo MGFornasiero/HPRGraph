@@ -89,6 +89,24 @@ impl CoreGraph {
         )))
     }
 
+    /// Returns the adjacency associated with a node, if available.
+    ///
+    /// Uses the incident-node Bloom filter for fast negative screening.
+    /// A positive Bloom result is verified against the adjacency map.
+    ///
+    /// None indicates that no adjacency is stored for the node.
+    #[inline]
+    fn get_adjacency(
+        &self,
+        node_id: &EngineId,
+    ) -> Option<&Adjacency> {
+        if !self.possible_neighbours(node_id) {
+            return None;
+        }
+
+        self.adjacencies.get(node_id)
+    }
+
 
     /// Returns whether the node may have at least one incoming or outgoing
     /// neighbour.
