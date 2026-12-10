@@ -351,6 +351,7 @@ fn node_partition( // Versione di base migliorabile
 
 use std::collections::VecDeque;
 use ahash::AHashSet;
+use std::collections::hash_map::Entry;
 
 // use crate::EngineId;
 
@@ -442,6 +443,103 @@ impl LocalWork {
         self.visited.len()
     }
 }
+
+// =============================================================================
+// Local distance state
+// =============================================================================
+
+
+/// Local partition of shortest-known node distances.
+///
+/// Each instance is exclusively owned by one logical relaxation worker.
+///
+/// Stores the shortest-known distance for each node assigned to the
+/// partition, using EngineId as the lookup key.
+///
+/// No internal synchronization is required because concurrent writes
+/// to the same partition are not permitted.
+#[derive(Debug, Default)]
+pub struct LocalDistanceState {
+    distances: AHashMap<EngineId, f64>,
+}
+
+
+impl LocalDistanceState {
+
+    /// Creates an empty local distance state.
+    #[inline]
+    pub fn new() -> Self {
+        Self {
+            distances: AHashMap::new(),
+        }
+    }
+
+
+    /// Inserts or improves the shortest-known distance for a node.
+    ///
+    /// If the node is not present, its proposed distance is inserted.
+    /// If the node exists, its distance is updated only when the
+    /// proposed value is strictly smaller.
+    ///
+    /// Returns:
+    /// - true: the distance was inserted or improved;
+    /// - false: the existing distance was already equal or better.
+    ///
+    /// Uses the Entry API to perform a single hash-map lookup.
+    ///
+    /// The caller must ensure that proposed_distance is finite
+    /// and satisfies the numerical constraints of the algorithm.
+    #[inline]
+    pub fn relax(
+        &mut self,
+        node_id: EngineId,
+        proposed_distance: f64,
+    ) -> bool {
+        match self.distances.entry(node_id) {
+            Entry::Occupied(mut entry) => {
+                if proposed_distance < *entry.get() {
+                    *entry.get_mut() = proposed_distance;
+                    true
+                } else {
+                    false
+                }
+            }
+
+            Entry::Vacant(entry) => {
+                entry.insert(proposed_distance);
+                true
+            }
+        }
+    }
+
+
+    /// Returns the shortest-known distance for a node.
+    ///
+    /// None indicates that no distance has been recorded.
+    #[inline]
+    pub fn get_distance(
+        &self,
+        node_id: &EngineId,
+    ) -> Option<f64> {
+        self.distances.get(node_id).copied()
+    }
+
+
+    /// Returns the number of nodes with a recorded distance.
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.distances.len()
+    }
+
+
+    /// Returns true when no distances have been recorded.
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.distances.is_empty()
+    }
+}
+
+
 
 // BFS
 

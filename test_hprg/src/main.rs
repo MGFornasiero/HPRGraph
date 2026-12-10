@@ -15,6 +15,7 @@ use hprg_core::{
     basic_bfs,
     basic_dfs,
     collect_outgoing_edge_ids,
+    LocalDistanceState,
 };
 
 fn main() {
@@ -573,5 +574,31 @@ fn main() {
 
     assert_eq!(outgoing_edge_ids, direct_edge_ids);
     println!("\nOutgoing edge ID checks passed.");
+
+    // ---------------------------------------------------------------------
+    // TEST LOCAL DISTANCE STATE
+    // ---------------------------------------------------------------------
+
+    let mut distances = LocalDistanceState::new();
+
+    assert!(distances.relax(*node_id, 15.0));
+    assert!(distances.relax(*node_id, 10.0));
+    assert!(!distances.relax(*node_id, 12.0));
+    assert!(distances.relax(*node_id, 7.0));
+
+    assert_eq!(
+        distances.get_distance(node_id),
+        Some(7.0)
+    );
+
+    assert_eq!(distances.len(), 1);
+
+    println!(
+        "\nLocal distance state:\n{:#?}",
+        distances
+    );
+
+
+
 }
 
