@@ -22,6 +22,7 @@ use hprg_core::{
 use hprg_core::basic_dijkstra;
 use hprg_core::basic_bellman_ford;
 use hprg_core::basic_kahn;
+use hprg_core::basic_astar;
 
 fn main() {
 
