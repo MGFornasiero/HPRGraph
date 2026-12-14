@@ -761,14 +761,14 @@ fn main() {
     // ---------------------------------------------------------------------
     // TEST Tarjan
     // ---------------------------------------------------------------------
-    let tarjan = basic_tarjan(graph);
+    let tarjan = basic_tarjan(&graph);
 
     println!("\nTarjan:\n{:#?}",tarjan);
 
     // ---------------------------------------------------------------------
     // TEST Kosaraju
     // ---------------------------------------------------------------------
-    let kosaraju = basic_kosaraju(graph);
+    let kosaraju = basic_kosaraju(&graph);
     println!("\nKosaraju:\n{:#?}",kosaraju);
 
 }
