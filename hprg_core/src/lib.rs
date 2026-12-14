@@ -94,6 +94,7 @@ pub use algorithms::{
     basic_dfs,
     basic_dijkstra,
     basic_bellman_ford,
+    basic_kahn,
     LocalWork,
     LocalDistanceState,
     RelaxationBatch,
@@ -248,6 +249,13 @@ pub trait GraphEdgeTraversal {
 pub trait GraphStructuralInfo {
     /// Returns the total number of nodes in the graph.
     fn node_count(&self) -> usize;
+}
+
+/// Provides iteration over all internal node identifiers.
+pub trait GraphNodeIteration {
+    fn iter_node_ids(
+        &self,
+    ) -> impl Iterator<Item = EngineId> + '_;
 }
 
 // =============================================================================
@@ -450,6 +458,19 @@ impl GraphStructuralInfo for Graph {
         self.info.node_count
     }
 }
+
+impl GraphNodeIteration for Graph {
+    #[inline]
+    fn iter_node_ids(
+        &self,
+    ) -> impl Iterator<Item = EngineId> + '_ {
+        self.metadata
+            .nodes_by_id
+            .keys()
+            .copied()
+    }
+}
+
 
 pub fn collect_outgoing_edge_ids<G>(
     graph: &G,

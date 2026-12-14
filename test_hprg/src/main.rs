@@ -21,6 +21,7 @@ use hprg_core::{
 
 use hprg_core::basic_dijkstra;
 use hprg_core::basic_bellman_ford;
+use hprg_core::basic_kahn;
 
 fn main() {
 
@@ -677,6 +678,16 @@ fn main() {
         4
     );
     println!("\nBellman Ford:\n{:#?}",bf);
+
+    // ---------------------------------------------------------------------
+    // TEST KAHN
+    // ---------------------------------------------------------------------
+
+    let bk = basic_kahn(
+        &graph,
+        4
+    );
+    println!("\nBellman Ford:\n{:#?}",bk);
 
 }
 
