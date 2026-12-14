@@ -2,6 +2,12 @@ use std::fmt;
 
 impl std::error::Error for GraphError {}
 
+pub enum RelaxationDispatchError {
+    InvalidPartition(RelaxationBatch),
+    ChannelFull(RelaxationBatch),
+    ChannelDisconnected(RelaxationBatch),
+}
+
 #[derive(Debug, Clone)]
 pub struct InvalidEdgeEndpoint {
     pub edge_id: String,
