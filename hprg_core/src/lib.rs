@@ -95,6 +95,7 @@ pub use algorithms::{
     basic_dijkstra,
     basic_bellman_ford,
     basic_kahn,
+    basic_astar,
     LocalWork,
     LocalDistanceState,
     RelaxationBatch,

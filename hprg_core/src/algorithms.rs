@@ -38,7 +38,6 @@ use crate::GraphNodeIteration;
 
 use rayon::prelude::*;
 
-
 // utilità per il partizionamento
 fn node_partition( // Versione di base migliorabile
     node_id: &EngineId,
@@ -2125,9 +2124,292 @@ where
     Ok(ordering)
 }
 
+// =============================================================================
+// A* priority queue entry
+// =============================================================================
 
-// Topological Sort. Implement using either DFS (reverse post-order) or Kahn’s Algorithm (BFS with node in-degrees)
+/// Priority queue entry for A*.
+///
+/// BinaryHeap is a max-heap, therefore ordering is reversed.
+#[derive(Debug, Clone, Copy)]
+struct AStarEntry {
+    node_id: EngineId,
+    g_score: f64,
+    f_score: f64,
+}
+
+impl PartialEq for AStarEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.node_id == other.node_id
+            && self.g_score.total_cmp(&other.g_score) == Ordering::Equal
+            && self.f_score.total_cmp(&other.f_score) == Ordering::Equal
+    }
+}
+
+impl Eq for AStarEntry {}
+
+impl PartialOrd for AStarEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for AStarEntry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other
+            .f_score
+            .total_cmp(&self.f_score)
+            .then_with(|| other.g_score.total_cmp(&self.g_score))
+            .then_with(|| self.node_id.cmp(&other.node_id))
+    }
+}
+
+// =============================================================================
+// A* Search
+// =============================================================================
+
+/// Computes the shortest distance between two nodes using A*.
+///
+/// The heuristic must be admissible, finite, non-negative,
+/// and zero at the goal.
+///
+/// Execution model:
+/// - BinaryHeap selects the minimum f-score.
+/// - Rayon computes outgoing relaxations in parallel.
+/// - RelaxationBatch aggregates candidate distances.
+/// - RelaxationDispatcher routes updates through Crossbeam.
+/// - LocalDistanceState owns partitioned shortest-known distances.
+/// - Accepted improvements are inserted into the priority queue.
+///
+/// Nodes may be reopened when a better distance is discovered.
+/// This supports admissible but inconsistent heuristics.
+///
+/// Returns:
+/// - Ok(Some(distance)) when the goal is reachable.
+/// - Ok(None) when the goal is unreachable.
+/// - Err(GraphError) for invalid graph data or execution errors.
+pub fn basic_astar<G, H>(
+    graph: &G,
+    start_external_id: &str,
+    goal_external_id: &str,
+    worker_count: usize,
+    heuristic: H,
+) -> Result<Option<f64>, GraphError>
+where
+    G: GraphNodeLookup + GraphEdgeTraversal + Sync,
+    H: Fn(EngineId, EngineId) -> f64 + Sync,
+{
+    // ---------------------------------------------------------------------
+    // 1. Validate parameters
+    // ---------------------------------------------------------------------
+
+    if worker_count == 0 {
+        return Err(GraphError::ParallelWorkerZero);
+    }
+
+    // ---------------------------------------------------------------------
+    // 2. Resolve source and destination
+    // ---------------------------------------------------------------------
+
+    let start_node_id = graph.resolve_node(start_external_id)?;
+    let goal_node_id = graph.resolve_node(goal_external_id)?;
+
+    // ---------------------------------------------------------------------
+    // 3. Validate heuristic at goal
+    // ---------------------------------------------------------------------
+
+    let goal_heuristic = heuristic(goal_node_id, goal_node_id);
+
+    if !goal_heuristic.is_finite() || goal_heuristic != 0.0 {
+        return Err(GraphError::GenericError);
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. Handle identical source and destination
+    // ---------------------------------------------------------------------
+
+    if start_node_id == goal_node_id {
+        return Ok(Some(0.0));
+    }
+
+    // ---------------------------------------------------------------------
+    // 5. Initialize partitioned distance states
+    // ---------------------------------------------------------------------
+
+    let mut workers: Vec<LocalDistanceState> = (0..worker_count)
+        .map(|_| LocalDistanceState::new())
+        .collect();
+
+    let start_owner = node_partition(&start_node_id, worker_count);
+    workers[start_owner].relax(start_node_id, 0.0);
+
+    // ---------------------------------------------------------------------
+    // 6. Initialize Crossbeam relaxation dispatcher
+    // ---------------------------------------------------------------------
+
+    let (dispatcher, receivers) = RelaxationDispatcher::new(worker_count, 1)?;
+
+    // ---------------------------------------------------------------------
+    // 7. Initialize priority queue
+    // ---------------------------------------------------------------------
+
+    let initial_heuristic = heuristic(start_node_id, goal_node_id);
+
+    if !initial_heuristic.is_finite() || initial_heuristic < 0.0 {
+        return Err(GraphError::GenericError);
+    }
+
+    let mut pending = BinaryHeap::new();
+
+    pending.push(AStarEntry {
+        node_id: start_node_id,
+        g_score: 0.0,
+        f_score: initial_heuristic,
+    });
+
+    // ---------------------------------------------------------------------
+    // 8. Main A* exploration loop
+    // ---------------------------------------------------------------------
+
+    while let Some(current) = pending.pop() {
+        // -----------------------------------------------------------------
+        // 8.1 Retrieve current best distance
+        // -----------------------------------------------------------------
+
+        let owner = dispatcher.owner(&current.node_id);
+
+        let best_distance = workers[owner]
+            .get_distance(&current.node_id)
+            .ok_or(GraphError::FindingNodeId)?;
+
+        // Ignore obsolete priority queue entries.
+        if current.g_score > best_distance {
+            continue;
+        }
+
+        // -----------------------------------------------------------------
+        // 8.2 Check destination
+        // -----------------------------------------------------------------
+
+        if current.node_id == goal_node_id {
+            return Ok(Some(current.g_score));
+        }
+
+        // -----------------------------------------------------------------
+        // 8.3 Retrieve outgoing weighted edges
+        // -----------------------------------------------------------------
+
+        let edges = graph
+            .iter_outgoing_edges(&current.node_id)?
+            .map(|result| {
+                let edge = result?;
+                let weight = edge.record.weight.unwrap_or(1.0);
+
+                if !weight.is_finite() || weight < 0.0 {
+                    return Err(GraphError::GenericError);
+                }
+
+                Ok((edge.record.to, weight))
+            })
+            .collect::<Result<Vec<_>, GraphError>>()?;
+
+        // -----------------------------------------------------------------
+        // 8.4 Parallel computation of candidate distances
+        // -----------------------------------------------------------------
+
+        let candidates: Result<Vec<(EngineId, f64)>, GraphError> = edges
+            .into_par_iter()
+            .map(|(node_id, weight)| {
+                let proposed_distance = current.g_score + weight;
+
+                if !proposed_distance.is_finite() {
+                    return Err(GraphError::GenericError);
+                }
+
+                Ok((node_id, proposed_distance))
+            })
+            .collect();
+
+        let candidates = candidates?;
+
+        // -----------------------------------------------------------------
+        // 8.5 Aggregate relaxation proposals
+        // -----------------------------------------------------------------
+
+        let mut batches: Vec<RelaxationBatch> = (0..worker_count)
+            .map(|_| RelaxationBatch::new())
+            .collect();
+
+        for (node_id, proposed_distance) in candidates {
+            let owner = dispatcher.owner(&node_id);
+            batches[owner].insert(node_id, proposed_distance);
+        }
+
+        // -----------------------------------------------------------------
+        // 8.6 Dispatch batches through Crossbeam
+        // -----------------------------------------------------------------
+
+        for (partition_id, batch) in batches.into_iter().enumerate() {
+            if batch.is_empty() {
+                continue;
+            }
+
+            dispatcher
+                .dispatch(partition_id, batch)
+                .map_err(|_| GraphError::GenericError)?;
+        }
+
+        // -----------------------------------------------------------------
+        // 8.7 Apply relaxations in parallel
+        // -----------------------------------------------------------------
+
+        let improvements: Vec<Vec<(EngineId, f64)>> = workers
+            .par_iter_mut()
+            .zip(receivers.par_iter())
+            .map(|(local_state, receiver)| {
+                let mut accepted_nodes = Vec::new();
+
+                while let Ok(batch) = receiver.try_recv() {
+                    let accepted = local_state.relax_batch(batch);
+                    accepted_nodes.extend(accepted.into_distances());
+                }
+
+                accepted_nodes
+            })
+            .collect();
+
+        // -----------------------------------------------------------------
+        // 8.8 Evaluate heuristic and update priority queue
+        // -----------------------------------------------------------------
+
+        for partition_improvements in improvements {
+            for (node_id, g_score) in partition_improvements {
+                let h_score = heuristic(node_id, goal_node_id);
+
+                if !h_score.is_finite() || h_score < 0.0 {
+                    return Err(GraphError::GenericError);
+                }
+
+                let f_score = g_score + h_score;
+
+                if !f_score.is_finite() {
+                    return Err(GraphError::GenericError);
+                }
+
+                pending.push(AStarEntry {
+                    node_id,
+                    g_score,
+                    f_score,
+                });
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 9. Destination unreachable
+    // ---------------------------------------------------------------------
+
+    Ok(None)
+}
 
 // Kruskal’s Algorithm (great if you also implement a Disjoint Set / Union-Find data structure) or Prim’s Algorithm
-
-// A (A-Star) Search

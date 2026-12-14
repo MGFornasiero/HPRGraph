@@ -736,5 +736,29 @@ fn main() {
     );
     println!("\nKahn:\n{:#?}",bk);
 
+    // ---------------------------------------------------------------------
+    // TEST A*
+    // ---------------------------------------------------------------------
+
+    let heuristic = |current: EngineId, goal: EngineId| -> f64 {
+        let (x1, y1) = coordinates[&current];
+        let (x2, y2) = coordinates[&goal];
+
+        let dx = x2 - x1;
+        let dy = y2 - y1;
+
+        (dx * dx + dy * dy).sqrt()
+    };
+
+    let astar = basic_astar(
+        &graph,
+        "54324",
+        "54325",
+        4,
+        heuristic,
+    );
+
+    println!("\nA *:\n{:#?}",astar);    
+
 }
 
