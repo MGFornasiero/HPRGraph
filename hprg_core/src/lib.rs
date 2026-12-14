@@ -86,12 +86,21 @@ pub use errors::{
     EdgeBuildErrors,
     InvalidEdgeEndpoint,
     DuplicateLogicalEdge,
+    RelaxationDispatchError,
 };
 
 pub use algorithms::{
     basic_bfs,
     basic_dfs,
     basic_dijkstra,
+    LocalWork,
+    LocalDistanceState,
+    RelaxationBatch,
+    RelaxationDispatcher,
+    PipelineState,
+    PipelineCoordinator,
+    PipelineEvent,
+    PipelineEventChannel,
 };
 
 use rayon::prelude::*;

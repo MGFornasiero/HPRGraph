@@ -1,6 +1,36 @@
-use crate::errors::{
-    RelaxationDispatchError,
+use crate::{
+    EngineId,
+    GraphError,
+    GraphNodeLookup,
+    GraphAdjacency,
+    GraphEdgeTraversal,
 };
+
+use crate::errors::RelaxationDispatchError;
+
+use ahash::{
+    AHashMap,
+    AHashSet,
+};
+
+use rayon::prelude::*;
+
+use crossbeam_channel::{
+    bounded,
+    unbounded,
+    Receiver,
+    Sender,
+    TrySendError,
+};
+
+use xxhash_rust::xxh3::xxh3_64;
+
+use std::cmp::Ordering;
+use std::collections::{
+    BinaryHeap,
+    VecDeque,
+};
+use std::collections::hash_map::Entry;
 
 use rayon::prelude::*;
 
@@ -689,11 +719,6 @@ pub enum PipelineEvent {
     },
 }
 
-use crossbeam_channel::{
-    unbounded,
-    Receiver,
-    Sender,
-};
 
 /// Communication channel between workers and the pipeline coordinator.
 ///
@@ -1190,9 +1215,6 @@ where
 // =============================================================================
 // Basic Dijkstra
 // =============================================================================
-
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
 
 /// Priority queue entry for Dijkstra.
 ///
