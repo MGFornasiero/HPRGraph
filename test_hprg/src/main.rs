@@ -742,14 +742,8 @@ fn main() {
     // TEST A*
     // ---------------------------------------------------------------------
 
-    let heuristic = |current: EngineId, goal: EngineId| -> f64 {
-        let (x1, y1) = coordinates[&current];
-        let (x2, y2) = coordinates[&goal];
-
-        let dx = x2 - x1;
-        let dy = y2 - y1;
-
-        (dx * dx + dy * dy).sqrt()
+    let heuristic = |_current: EngineId, _goal: EngineId| -> f64 {
+        0.0
     };
 
     let astar = basic_astar(
