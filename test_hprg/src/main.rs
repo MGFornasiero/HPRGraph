@@ -24,6 +24,8 @@ use hprg_core::basic_dijkstra;
 use hprg_core::basic_bellman_ford;
 use hprg_core::basic_kahn;
 use hprg_core::basic_astar;
+use hprg_core::basic_tarjan ;
+use hprg_core::basic_kosaraju ;
 
 fn main() {
 
@@ -755,6 +757,19 @@ fn main() {
     );
 
     println!("\nA *:\n{:#?}",astar);    
+
+    // ---------------------------------------------------------------------
+    // TEST Tarjan
+    // ---------------------------------------------------------------------
+    let tarjan = basic_tarjan(graph);
+
+    println!("\nTarjan:\n{:#?}",tarjan);
+
+    // ---------------------------------------------------------------------
+    // TEST Kosaraju
+    // ---------------------------------------------------------------------
+    let kosaraju = basic_kosaraju(graph);
+    println!("\nKosaraju:\n{:#?}",kosaraju);
 
 }
 
