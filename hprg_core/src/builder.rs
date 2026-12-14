@@ -28,7 +28,8 @@ use crate::{
 
     Metadata, 
     Interface, 
-    CoreGraph, 
+    CoreGraph,
+    GraphInfo, 
     Graph, 
 };
 

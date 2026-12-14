@@ -86,6 +86,8 @@ pub enum GraphError {
     ExternalIdNotFound,
     InternalIdNotFound,
 
+    InvalidBuildState,
+
     ParallelWorkerZero,
 }
 
