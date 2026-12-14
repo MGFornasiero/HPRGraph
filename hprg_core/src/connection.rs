@@ -41,6 +41,17 @@ pub struct Connection {
     pub upper_node_id: EngineId,
 }
 
+impl std::fmt::Display for Connection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} == {}",
+            self.lower_node_id,
+            self.upper_node_id
+        )
+    }
+}
+
 impl Connection {
     #[inline]
     pub fn new(first_node_id: EngineId, second_node_id: EngineId) -> Self {
@@ -113,6 +124,16 @@ pub struct Link {
     pub to_node_id: EngineId,
 }
 
+impl std::fmt::Display for Link {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} -> {}",
+            self.from_node_id,
+            self.to_node_id
+        )
+    }
+}
 
 impl Link {
 
