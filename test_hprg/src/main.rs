@@ -220,30 +220,30 @@ fn main() {
     // ---------------------------------------------------------------------
 
     let nodes: Nodes = vec![
-        node1,
-        node2,
-        node3,
-        node4,
-        node5,
-        node6,
-        node7,
-        node8,
+        node1.clone(),
+        node2.clone(),
+        node3.clone(),
+        node4.clone(),
+        node5.clone(),
+        node6.clone(),
+        node7.clone(),
+        node8.clone(),
     ];
 
     let edges: Edges = vec![
-        edge1,
-        edge2,
-        edge3,
-        edge4,
-        edge5,
-        edge6,
-        edge7,
-        edge8,
-        edge9,
-        edge10,
-        edgel0,
-        edgel1,
-        edgel2,
+        edge1.clone(),
+        edge2.clone(),
+        edge3.clone(),
+        edge4.clone(),
+        edge5.clone(),
+        edge6.clone(),
+        edge7.clone(),
+        edge8.clone(),
+        edge9.clone(),
+        edge10.clone(),
+        edgel0.clone(),
+        edgel1.clone(),
+        edgel2.clone(),
     ];
 
     // let mut g_builder:GraphBuilder =GraphBuilder::default();
