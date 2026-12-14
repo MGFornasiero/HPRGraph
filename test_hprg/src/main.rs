@@ -9,6 +9,7 @@ use hprg_core::{
     Direction,
     Multiplicity,
     TemporalMode,
+
 };
 
 use hprg_core::{
@@ -19,6 +20,7 @@ use hprg_core::{
 };
 
 use hprg_core::basic_dijkstra;
+use hprg_core::basic_bellman_ford;
 
 fn main() {
 
@@ -664,7 +666,17 @@ fn main() {
 
     println!("\nBasic Dijkstra checks passed.");
 
+    // ---------------------------------------------------------------------
+    // TEST BELLMAN FORD
+    // ---------------------------------------------------------------------
 
+    let start_node = "54324";
+    let bf = basic_bellman_ford(
+        &graph,
+        &start_node,
+        4
+    );
+    println!("\nBellman Ford:\n{:#?}",bf);
 
 }
 

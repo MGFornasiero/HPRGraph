@@ -32,6 +32,8 @@ use std::collections::{
 };
 use std::collections::hash_map::Entry;
 
+use crate::GraphStructuralInfo;
+
 use rayon::prelude::*;
 
 
@@ -1379,8 +1381,339 @@ where
 }
 
 
-
+// =============================================================================
 // Bellman-Ford
+// =============================================================================
+
+/// Computes shortest distances from a starting node using Bellman-Ford.
+///
+/// The algorithm supports negative edge weights and detects negative
+/// cycles reachable from the starting node.
+///
+/// Execution model:
+/// - Rayon processes the current frontier in parallel.
+/// - RelaxationBatch aggregates candidate distances.
+/// - RelaxationDispatcher routes batches through Crossbeam channels.
+/// - Each LocalDistanceState exclusively owns one distance partition.
+/// - Iterations are synchronized: updates become visible only in the
+///   following iteration.
+///
+/// Only nodes whose distances improved are included in the next frontier.
+///
+/// Parallel edges are evaluated independently.
+/// Weight None is interpreted as 1.0.
+/// Non-finite weights and distances are rejected.
+///
+/// Returns the shortest distance for every reachable node.
+pub fn basic_bellman_ford<G>(
+    graph: &G,
+    start_external_id: &str,
+    worker_count: usize,
+) -> Result<AHashMap<EngineId, f64>, GraphError>
+where
+    G: GraphNodeLookup
+        + GraphEdgeTraversal
+        + GraphStructuralInfo
+        + Sync,
+{
+    // ---------------------------------------------------------------------
+    // 1. Validate parameters
+    // ---------------------------------------------------------------------
+
+    if worker_count == 0 {
+        return Err(GraphError::ParallelWorkerZero);
+    }
+
+    let node_count = graph.node_count();
+
+    // ---------------------------------------------------------------------
+    // 2. Resolve starting node
+    // ---------------------------------------------------------------------
+
+    let start_node_id =
+        graph.resolve_node(start_external_id)?;
+
+    if node_count == 0 {
+        return Err(GraphError::GenericError);
+    }
+
+    // ---------------------------------------------------------------------
+    // 3. Initialize partitioned distance states
+    // ---------------------------------------------------------------------
+
+    let mut workers: Vec<LocalDistanceState> =
+        (0..worker_count)
+            .map(|_| LocalDistanceState::new())
+            .collect();
+
+    let start_owner = node_partition(
+        &start_node_id,
+        worker_count,
+    );
+
+    workers[start_owner].relax(start_node_id, 0.0);
+
+    // ---------------------------------------------------------------------
+    // 4. Initialize Crossbeam relaxation dispatcher
+    // ---------------------------------------------------------------------
+
+    // One aggregated batch per destination partition and iteration.
+    // Capacity 1 is sufficient for this synchronous execution model.
+
+    let (dispatcher, receivers) =
+        RelaxationDispatcher::new(
+            worker_count,
+            1,
+        )?;
+
+    // ---------------------------------------------------------------------
+    // 5. Initialize frontier
+    // ---------------------------------------------------------------------
+
+    // Each entry contains the node and its distance at the beginning
+    // of the iteration.
+
+    let mut frontier: Vec<(EngineId, f64)> =
+        vec![(start_node_id, 0.0)];
+
+    // ---------------------------------------------------------------------
+    // 6. Bellman-Ford relaxation iterations
+    // ---------------------------------------------------------------------
+
+    for _iteration in 0..node_count.saturating_sub(1) {
+
+        if frontier.is_empty() {
+            break;
+        }
+
+        // -----------------------------------------------------------------
+        // 6.1 Parallel exploration of the current frontier
+        // -----------------------------------------------------------------
+
+        // Every Rayon task reads only the distance snapshot carried
+        // by its frontier entry.
+        //
+        // No distance state is modified during this phase.
+
+        let candidates:
+            Result<Vec<Vec<(EngineId, f64)>>, GraphError> =
+            frontier
+                .par_iter()
+                .map(|(node_id, current_distance)| {
+
+                    let mut local_candidates = Vec::new();
+
+                    let edges =
+                        graph.iter_outgoing_edges(node_id)?;
+
+                    for edge_result in edges {
+
+                        let edge = edge_result?;
+
+                        let weight =
+                            edge.record.weight.unwrap_or(1.0);
+
+                        if !weight.is_finite() {
+                            return Err(GraphError::GenericError);
+                        }
+
+                        let proposed_distance =
+                            *current_distance + weight;
+
+                        if !proposed_distance.is_finite() {
+                            return Err(GraphError::GenericError);
+                        }
+
+                        local_candidates.push((
+                            edge.record.to,
+                            proposed_distance,
+                        ));
+                    }
+
+                    Ok(local_candidates)
+                })
+                .collect();
+
+        let candidates = candidates?;
+
+        // -----------------------------------------------------------------
+        // 6.2 Aggregate relaxation proposals by destination partition
+        // -----------------------------------------------------------------
+
+        let mut batches: Vec<RelaxationBatch> =
+            (0..worker_count)
+                .map(|_| RelaxationBatch::new())
+                .collect();
+
+        for local_candidates in candidates {
+
+            for (node_id, proposed_distance) in local_candidates {
+
+                let owner = dispatcher.owner(&node_id);
+
+                batches[owner].insert(
+                    node_id,
+                    proposed_distance,
+                );
+            }
+        }
+
+        // -----------------------------------------------------------------
+        // 6.3 Dispatch batches through Crossbeam
+        // -----------------------------------------------------------------
+
+        // Exactly one batch is submitted per non-empty partition.
+        //
+        // Because each channel has capacity 1 and is empty at the
+        // beginning of the iteration, dispatch cannot encounter
+        // backpressure under the established execution invariant.
+
+        for (partition_id, batch) in
+            batches.into_iter().enumerate()
+        {
+            if batch.is_empty() {
+                continue;
+            }
+
+            dispatcher
+                .dispatch(partition_id, batch)
+                .map_err(|_| GraphError::GenericError)?;
+        }
+
+        // -----------------------------------------------------------------
+        // 6.4 Apply received relaxation batches
+        // -----------------------------------------------------------------
+
+        // Each partition is processed exclusively.
+        //
+        // Rayon distributes partition processing across its thread pool.
+        //
+        // Accepted improvements become the next frontier.
+
+        let next_frontiers: Result<
+            Vec<Vec<(EngineId, f64)>>,
+            GraphError,
+        > = workers
+            .par_iter_mut()
+            .zip(receivers.par_iter())
+            .map(|(local_state, receiver)| {
+
+                let mut improved_nodes = Vec::new();
+
+                while let Ok(batch) = receiver.try_recv() {
+
+                    let accepted =
+                        local_state.relax_batch(batch);
+
+                    for (node_id, distance) in
+                        accepted.into_distances()
+                    {
+                        improved_nodes.push((
+                            node_id,
+                            distance,
+                        ));
+                    }
+                }
+
+                Ok(improved_nodes)
+            })
+            .collect();
+
+        let next_frontiers = next_frontiers?;
+
+        // -----------------------------------------------------------------
+        // 6.5 Synchronization barrier
+        // -----------------------------------------------------------------
+
+        // All partition updates have completed.
+        //
+        // No worker can observe distances from the next iteration
+        // before the current iteration has finished.
+
+        frontier = next_frontiers
+            .into_iter()
+            .flatten()
+            .collect();
+    }
+
+    // ---------------------------------------------------------------------
+    // 7. Detect reachable negative cycles
+    // ---------------------------------------------------------------------
+
+    // After at most |V|-1 iterations, any further improvement
+    // indicates a reachable negative cycle.
+    //
+    // Only nodes improved in the last iteration need to be checked:
+    // all other source distances were already stable.
+
+    if !frontier.is_empty() {
+
+        let negative_cycle_detected:
+            Result<Vec<bool>, GraphError> =
+            frontier
+                .par_iter()
+                .map(|(node_id, current_distance)| {
+
+                    let edges =
+                        graph.iter_outgoing_edges(node_id)?;
+
+                    for edge_result in edges {
+
+                        let edge = edge_result?;
+
+                        let weight =
+                            edge.record.weight.unwrap_or(1.0);
+
+                        if !weight.is_finite() {
+                            return Err(GraphError::GenericError);
+                        }
+
+                        let proposed_distance =
+                            *current_distance + weight;
+
+                        if !proposed_distance.is_finite() {
+                            return Err(GraphError::GenericError);
+                        }
+
+                        let destination = edge.record.to;
+
+                        let owner = node_partition(
+                            &destination,
+                            worker_count,
+                        );
+
+                        let current_best =
+                            workers[owner]
+                                .get_distance(&destination)
+                                .unwrap_or(f64::INFINITY);
+
+                        if proposed_distance < current_best {
+                            return Ok(true);
+                        }
+                    }
+
+                    Ok(false)
+                })
+                .collect();
+
+        if negative_cycle_detected?.into_iter().any(|found| found) {
+            return Err(GraphError::NegativeCycle);
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // 8. Collect final distances
+    // ---------------------------------------------------------------------
+
+    let mut distances = AHashMap::new();
+
+    for local_state in workers {
+
+        distances.extend(local_state.distances);
+    }
+
+    Ok(distances)
+}
 
 // Topological Sort. Implement using either DFS (reverse post-order) or Kahn’s Algorithm (BFS with node in-degrees)
 

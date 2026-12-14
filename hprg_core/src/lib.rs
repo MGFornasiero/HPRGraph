@@ -243,6 +243,12 @@ pub trait GraphEdgeTraversal {
 
 
 
+/// Provides structural information required by graph algorithms.
+pub trait GraphStructuralInfo {
+    /// Returns the total number of nodes in the graph.
+    fn node_count(&self) -> usize;
+}
+
 // =============================================================================
 // Internal structures
 // =============================================================================
@@ -437,6 +443,12 @@ impl GraphEdgeTraversal for Graph {
     }
 }
 
+impl GraphStructuralInfo for Graph {
+    #[inline]
+    fn node_count(&self) -> usize {
+        self.info.node_count
+    }
+}
 
 pub fn collect_outgoing_edge_ids<G>(
     graph: &G,
