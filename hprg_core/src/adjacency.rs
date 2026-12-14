@@ -39,6 +39,18 @@ pub struct AdjacencyView<'a> {
     pub outgoing_neighbors: &'a [EngineId],
 }
 
+impl std::fmt::Display for AdjacencyView<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Adjacency [{} | incoming: {}, outgoing: {}]",
+            self.node_id,
+            self.incoming_neighbors.len(),
+            self.outgoing_neighbors.len()
+        )
+    }
+}
+
 impl<'a> AdjacencyView<'a> {
 
     /// Creates a read-only adjacency view without copying graph data.
@@ -214,10 +226,46 @@ pub struct LinkView {
     pub outgoing: LinkList,
 }
 
+impl std::fmt::Display for LinkView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "LinkView:")?;
+
+        writeln!(f, "  Incoming ({}):", self.incoming.len())?;
+        for link in &self.incoming {
+            writeln!(f, "    {}", link)?;
+        }
+
+        writeln!(f, "  Outgoing ({}):", self.outgoing.len())?;
+        for link in &self.outgoing {
+            writeln!(f, "    {}", link)?;
+        }
+
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ConnectionView {
     pub incoming: ConnectionList,
     pub outgoing: ConnectionList,
+}
+
+impl std::fmt::Display for ConnectionView {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "ConnectionView:")?;
+
+        writeln!(f, "  Incoming ({}):", self.incoming.len())?;
+        for connection in &self.incoming {
+            writeln!(f, "    {}", connection)?;
+        }
+
+        writeln!(f, "  Outgoing ({}):", self.outgoing.len())?;
+        for connection in &self.outgoing {
+            writeln!(f, "    {}", connection)?;
+        }
+
+        Ok(())
+    }
 }
 
 pub type Adjacencies = AHashMap<EngineId, Adjacency>;

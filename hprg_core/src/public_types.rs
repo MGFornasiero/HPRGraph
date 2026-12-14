@@ -25,6 +25,15 @@ pub struct Node {
     pub properties: Option<Properties>,
 }
 
+impl std::fmt::Display for Node {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.name {
+            Some(name) => write!(f, "Node [{} | {}]", self.id, name),
+            None => write!(f, "Node [{}]", self.id),
+        }
+    }
+}
+
 
 #[derive(Debug, Clone)]
 pub struct Edge {

@@ -366,7 +366,7 @@ fn main() {
 
     // Connection screening (direction-independent)
     println!(
-        "\nConnection {:?}:\n\
+        "\nConnection {}:\n\
         Possible connection: {}",
         connection,
         graph.core.possible_connection(connection),
@@ -374,7 +374,7 @@ fn main() {
 
     // Link screening (direction-dependent)
     println!(
-        "\nLink {:?}:\n\
+        "\nLink {}:\n\
         Possible link: {}",
         link,
         graph.core.possible_link(&link),
@@ -400,25 +400,25 @@ fn main() {
     println!("\n--- Incoming connections iterator ---");
 
     for connection in adjacencyw.iter_incoming_connections() {
-        println!("{:?}", connection);
+        println!("{}", connection);
     }
 
     println!("\n--- Outgoing connections iterator ---");
 
     for connection in adjacencyw.iter_outgoing_connections() {
-        println!("{:?}", connection);
+        println!("{}", connection);
     }
 
     println!("\n--- Incoming links iterator ---");
 
     for link in adjacencyw.iter_incoming_links() {
-        println!("{:?}", link);
+        println!("{}", link);
     }
 
     println!("\n--- Outgoing links iterator ---");
 
     for link in adjacencyw.iter_outgoing_links() {
-        println!("{:?}", link);
+        println!("{}", link);
     }
 
 
@@ -427,22 +427,22 @@ fn main() {
     // ---------------------------------------------------------------------
 
     println!(
-        "\nIncoming connections:\n{:#?}",
+        "\nIncoming connections:\n{}",
         adjacencyw.to_incoming_connections()
     );
 
     println!(
-        "\nOutgoing connections:\n{:#?}",
+        "\nOutgoing connections:\n{}",
         adjacencyw.to_outgoing_connections()
     );
 
     println!(
-        "\nIncoming links:\n{:#?}",
+        "\nIncoming links:\n{}",
         adjacencyw.to_incoming_links()
     );
 
     println!(
-        "\nOutgoing links:\n{:#?}",
+        "\nOutgoing links:\n{}",
         adjacencyw.to_outgoing_links()
     );
 
@@ -454,14 +454,14 @@ fn main() {
     let connections = adjacencyw.to_connections();
 
     println!(
-        "\nComplete ConnectionView:\n{:#?}",
+        "\nComplete ConnectionView:\n{}",
         connections
     );
 
     let links = adjacencyw.to_links();
 
     println!(
-        "\nComplete LinkView:\n{:#?}",
+        "\nComplete LinkView:\n{}",
         links
     );
 
