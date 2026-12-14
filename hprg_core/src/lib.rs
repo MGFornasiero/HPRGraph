@@ -362,6 +362,17 @@ impl GraphEdgeTraversal for Graph {
 }
 
 
-
+pub fn collect_outgoing_edge_ids<G>(
+    graph: &G,
+    node_id: &EngineId,
+) -> Result<Vec<EngineId>, GraphError>
+where
+    G: GraphEdgeTraversal,
+{
+    graph
+        .iter_outgoing_edges(node_id)?
+        .map(|edge| edge.map(|view| view.edge_id))
+        .collect()
+}
 
 
