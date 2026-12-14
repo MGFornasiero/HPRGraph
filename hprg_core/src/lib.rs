@@ -93,6 +93,7 @@ pub use algorithms::{
     basic_bfs,
     basic_dfs,
     basic_dijkstra,
+    basic_bellman_ford,
     LocalWork,
     LocalDistanceState,
     RelaxationBatch,
