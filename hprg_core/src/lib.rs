@@ -247,13 +247,83 @@ pub trait GraphEdgeTraversal {
 // Internal structures
 // =============================================================================
 
+#[derive(Debug, Clone)]
+pub struct GraphInfo {
+    // =========================================================
+    // Fundamental metrics
+    // =========================================================
 
+    pub node_count: usize,
+    pub edge_count: usize,
+
+    pub min_in_degree: usize,
+    pub max_in_degree: usize,
+    pub avg_in_degree: f64,
+
+    pub min_out_degree: usize,
+    pub max_out_degree: usize,
+    pub avg_out_degree: f64,
+
+    pub isolated_node_count: usize,
+    pub self_loop_count: usize,
+
+    pub density: f64,
+
+    // =========================================================
+    // Optional structural information
+    // =========================================================
+
+    pub has_cycles: Option<bool>,
+    pub is_dag: Option<bool>,
+
+    pub is_strongly_connected: Option<bool>,
+    pub strongly_connected_components_count: Option<usize>,
+
+    pub is_weakly_connected: Option<bool>,
+    pub weakly_connected_components_count: Option<usize>,
+
+    pub diameter: Option<f64>,
+}
+
+impl GraphInfo {
+    pub fn new(config: &GraphConfig) -> Self {
+        Self {
+            node_count: 0,
+            edge_count: 0,
+
+            min_in_degree: 0,
+            max_in_degree: 0,
+            avg_in_degree: 0.0,
+
+            min_out_degree: 0,
+            max_out_degree: 0,
+            avg_out_degree: 0.0,
+
+            isolated_node_count: 0,
+            self_loop_count: 0,
+
+            density: 0.0,
+
+            has_cycles: None,
+            is_dag: None,
+
+            is_strongly_connected: None,
+            strongly_connected_components_count: None,
+
+            is_weakly_connected: None,
+            weakly_connected_components_count: None,
+
+            diameter: None,
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct Graph {
     pub interface: Interface,
     pub metadata: Metadata,
     pub core: CoreGraph,
+    pub info: GraphInfo,
 }
 
 

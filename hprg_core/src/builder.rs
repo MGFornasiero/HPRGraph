@@ -55,8 +55,10 @@ pub enum GraphBuildState {
     
     NodesBuilt,
     EdgesBuilt,
+    TopologyFixed,
+    MetricsCalculated,
 
-    ReadyForUse,
+    ReadyForUse, // Grafo costruito Ma non ancora passato da building ad output per grafo pronto
     Ready,
     Aborted,
 }
@@ -856,6 +858,14 @@ pub struct GraphBuilder {
     ///
     /// Final destination: CoreGraph.
     incident_nodes_filter: Option<BloomFilter>,
+
+    // =========================================================================
+    // Graph information
+    // =========================================================================
+
+    /// Graph structural metrics calculated after topology finalization.
+    /// Final destination: Graph::info.
+    info: Option<GraphInfo>,
 }
 
 impl Default for GraphBuilder {
@@ -885,6 +895,7 @@ impl GraphBuilder {
             incoming_nodes_filter: None,
             outgoing_nodes_filter: None,
             incident_nodes_filter: None,
+            info: None,
         }
     }
 
@@ -993,9 +1004,158 @@ impl GraphBuilder {
         self.incident_nodes_filter =
             Some(finalized.incident_nodes_filter);
 
-        self.building_state = GraphBuildState::EdgesBuilt;
+        self.building_state = GraphBuildState::TopologyFixed;
 
-        Ok(GraphBuildState::EdgesBuilt)
+        Ok(GraphBuildState::TopologyFixed)
+    }
+
+    pub fn calculate_metrics(
+        &mut self,
+    ) -> Result<GraphBuildState, GraphError> {
+
+        // if self.building_state != GraphBuildState::TopologyFixed {
+        //     return Err(GraphError::InvalidBuildState);
+        // }
+
+        let nodes = self
+            .node_ids_by_external_id
+            .as_ref()
+            .ok_or(GraphError::NodesNotInitialized)?;
+
+        let edges = self
+            .edges_by_id
+            .as_ref()
+            .ok_or(GraphError::EdgesNotInitialized)?;
+
+        let node_count = nodes.len();
+        let edge_count = edges.len();
+
+        // =========================================================
+        // Degree accumulation
+        // =========================================================
+
+        let mut in_degrees: AHashMap<EngineId, usize> =
+            AHashMap::with_capacity(node_count);
+
+        let mut out_degrees: AHashMap<EngineId, usize> =
+            AHashMap::with_capacity(node_count);
+
+        let mut self_loop_count = 0usize;
+
+        for edge in edges.values() {
+
+            *out_degrees.entry(edge.from).or_insert(0) += 1;
+            *in_degrees.entry(edge.to).or_insert(0) += 1;
+
+            if edge.from == edge.to {
+                self_loop_count += 1;
+            }
+        }
+
+        // =========================================================
+        // Degree statistics
+        // =========================================================
+
+        let mut min_in_degree = usize::MAX;
+        let mut max_in_degree = 0usize;
+
+        let mut min_out_degree = usize::MAX;
+        let mut max_out_degree = 0usize;
+
+        let mut isolated_node_count = 0usize;
+
+        for node_id in nodes.values() {
+
+            let in_degree =
+                *in_degrees.get(node_id).unwrap_or(&0);
+
+            let out_degree =
+                *out_degrees.get(node_id).unwrap_or(&0);
+
+            min_in_degree = min_in_degree.min(in_degree);
+            max_in_degree = max_in_degree.max(in_degree);
+
+            min_out_degree = min_out_degree.min(out_degree);
+            max_out_degree = max_out_degree.max(out_degree);
+
+            if in_degree == 0 && out_degree == 0 {
+                isolated_node_count += 1;
+            }
+        }
+
+        if node_count == 0 {
+            min_in_degree = 0;
+            min_out_degree = 0;
+        }
+
+        // =========================================================
+        // Average degrees
+        // =========================================================
+
+        let (avg_in_degree, avg_out_degree) =
+            if node_count > 0 {
+
+                let average =
+                    edge_count as f64 / node_count as f64;
+
+                (average, average)
+
+            } else {
+                (0.0, 0.0)
+            };
+
+        // =========================================================
+        // Density
+        // =========================================================
+
+        let density = if node_count > 1 {
+
+            edge_count as f64
+                / ((node_count as f64)
+                    * ((node_count - 1) as f64))
+
+        } else {
+            0.0
+        };
+
+        // =========================================================
+        // GraphInfo
+        // =========================================================
+
+        self.info = Some(GraphInfo {
+
+            node_count,
+            edge_count,
+
+            min_in_degree,
+            max_in_degree,
+            avg_in_degree,
+
+            min_out_degree,
+            max_out_degree,
+            avg_out_degree,
+
+            isolated_node_count,
+            self_loop_count,
+
+            density,
+
+            has_cycles: None,
+            is_dag: None,
+
+            is_strongly_connected: None,
+            strongly_connected_components_count: None,
+
+            is_weakly_connected: None,
+            weakly_connected_components_count: None,
+
+            diameter: None,
+        });
+
+        self.building_state =
+            GraphBuildState::ReadyForUse;
+
+        Ok(GraphBuildState::ReadyForUse)
     }
 
 
@@ -1110,24 +1270,34 @@ impl GraphBuilder {
         Ok(core)
     }
 
+    fn build_info(
+        &mut self,
+    ) -> Result<GraphInfo, GraphError> {
+
+        self.info
+            .take()
+            .ok_or(GraphError::InvalidBuildState)
+    }
+
 
     pub fn build(
         mut self,
     ) -> Result<Graph, GraphError> {
 
-        let interface =
-            self.build_interface()?;
+        if self.building_state != GraphBuildState::ReadyForUse {
+            return Err(GraphError::InvalidBuildState);
+        }
 
-        let metadata =
-            self.build_metadata()?;
-
-        let core =
-            self.build_core()?;
+        let interface = self.build_interface()?;
+        let metadata = self.build_metadata()?;
+        let core = self.build_core()?;
+        let info = self.build_info()?;
 
         Ok(Graph {
             interface,
             metadata,
             core,
+            info,
         })
     }
 }

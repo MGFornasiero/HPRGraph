@@ -1379,9 +1379,6 @@ where
 }
 
 
-// Il passo successivo sarà definire lo stato locale per gli algoritmi pesati, mantenendo il parallelismo Rayon e il partizionamento degli UUID già introdotti.
-
-// A (A-Star) Search
 
 // Bellman-Ford
 
@@ -1389,3 +1386,4 @@ where
 
 // Kruskal’s Algorithm (great if you also implement a Disjoint Set / Union-Find data structure) or Prim’s Algorithm
 
+// A (A-Star) Search

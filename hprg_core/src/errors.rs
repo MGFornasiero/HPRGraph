@@ -78,6 +78,9 @@ pub enum GraphError {
     GenericError,
     TimeConstraint,
 
+    NegativeCycle,
+    CycleDetected,
+
     UserIdNotFound,
     EngineIdNotFound,
     ExternalIdNotFound,
