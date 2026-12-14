@@ -1,4 +1,6 @@
 use std::fmt;
+use crate::algorithms::RelaxationBatch;
+
 
 impl std::error::Error for GraphError {}
 
