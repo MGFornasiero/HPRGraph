@@ -9,6 +9,7 @@ use hprg_core::{
     Direction,
     Multiplicity,
     TemporalMode,
+    EngineId,
 
 };
 
