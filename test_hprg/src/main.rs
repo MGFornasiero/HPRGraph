@@ -680,14 +680,61 @@ fn main() {
     println!("\nBellman Ford:\n{:#?}",bf);
 
     // ---------------------------------------------------------------------
+    // Build Graph acyclic
+    // ---------------------------------------------------------------------
+    let dag_nodes: Nodes = vec![
+        node1,
+        node2,
+        node3,
+        node4,
+        node5,
+        node6,
+        node7,
+        node8,
+    ];
+
+    let dag_edges: Edges = vec![
+        edge1,
+        edge2,
+        edge3,
+        edge4,
+        edge5,
+        edge6,
+        edge7,
+        edge8,
+        edge9,
+        edge10,
+    ];
+    let mut dag_builder = GraphBuilder::new(
+        Direction::Directed,
+        Multiplicity::Multi,
+        TemporalMode::Optional,
+    );
+
+    let node_construction =
+        dag_builder.initialize_nodes(dag_nodes);
+
+    let edge_construction =
+        dag_builder.initialize_edges(dag_edges);
+
+    let metrics =
+        dag_builder.calculate_metrics();
+
+
+
+    let dag = dag_builder.build().unwrap();
+
+
+    
+    // ---------------------------------------------------------------------
     // TEST KAHN
     // ---------------------------------------------------------------------
 
     let bk = basic_kahn(
-        &graph,
+        &dag,
         4
     );
-    println!("\nBellman Ford:\n{:#?}",bk);
+    println!("\nKahn:\n{:#?}",bk);
 
 }
 
