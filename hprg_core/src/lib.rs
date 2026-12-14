@@ -326,6 +326,12 @@ pub struct Graph {
     pub info: GraphInfo,
 }
 
+impl std::fmt::Display for Graph {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Graph [{}]", self.core.configs)
+    }
+}
+
 
 impl GraphNodeLookup for Graph {
 

@@ -875,6 +875,12 @@ impl Default for GraphBuilder {
     }
 }
 
+impl std::fmt::Display for GraphBuilder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "GraphBuilder [state: {:?}]", self.building_state)
+    }
+}
+
 impl GraphBuilder {
     pub fn new(direction:Direction,multiplicity:Multiplicity,temporal:TemporalMode) -> Self {
         let gcnf = GraphConfig::new(direction, multiplicity, temporal,true);

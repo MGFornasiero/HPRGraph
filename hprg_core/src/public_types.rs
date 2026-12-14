@@ -70,6 +70,19 @@ pub struct GraphConfig {
     pub(crate) allow_loop: bool,
 }
 
+impl std::fmt::Display for GraphConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "GraphConfig [direction: {:?}, multiplicity: {:?}, temporal: {:?}, allow_loop: {}]",
+            self.direction,
+            self.multiplicity,
+            self.temporal,
+            self.allow_loop
+        )
+    }
+}
+
 impl GraphConfig {
     pub fn new(direction:Direction,multiplicity:Multiplicity,temporal:TemporalMode,allow_loop:bool) -> GraphConfig {
         GraphConfig { direction, multiplicity, temporal,allow_loop }

@@ -307,9 +307,11 @@ fn main() {
     // ---------------------------------------------------------------------
 
     println!(
-        "\nGraph builder:\n{:#?}",
+        "\nGraph builder:\n{}",
         g_builder
     );
+
+
 
     // ---------------------------------------------------------------------
     // Build Graph
@@ -318,7 +320,7 @@ fn main() {
     let graph = g_builder.build().unwrap();
 
     println!(
-        "\nGraph:\n{:#?}",
+        "\nGraph:\n{}",
         graph
     );
 
