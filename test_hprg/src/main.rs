@@ -427,22 +427,22 @@ fn main() {
     // ---------------------------------------------------------------------
 
     println!(
-        "\nIncoming connections:\n{}",
+        "\nIncoming connections:\n{:#?}",
         adjacencyw.to_incoming_connections()
     );
 
     println!(
-        "\nOutgoing connections:\n{}",
+        "\nOutgoing connections:\n{:#?}",
         adjacencyw.to_outgoing_connections()
     );
 
     println!(
-        "\nIncoming links:\n{}",
+        "\nIncoming links:\n{:#?}",
         adjacencyw.to_incoming_links()
     );
 
     println!(
-        "\nOutgoing links:\n{}",
+        "\nOutgoing links:\n{:#?}",
         adjacencyw.to_outgoing_links()
     );
 
