@@ -13,7 +13,6 @@ use hprg_core::{
     basic_bfs,
     basic_dfs,
     collect_outgoing_edge_ids,
-    LocalDistanceState,
 };
 
 use hprg_core::basic_dijkstra;
