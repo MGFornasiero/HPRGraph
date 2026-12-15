@@ -10,6 +10,12 @@ use crossbeam_channel::{
     TrySendError,
 };
 
+use jiff::ZonedDateTime;
+use serde_json::{Map, Value};
+use uuid::Uuid;
+
+use rayon::prelude::*;
+
 // =============================================================================
 // Modules
 // =============================================================================
@@ -26,12 +32,13 @@ mod algorithms;
 
 mod generators;
 
-
-
 // =============================================================================
 // Public API
 // =============================================================================
 
+// -----------------------------------------------------------------------------
+// Graph data and configuration
+// -----------------------------------------------------------------------------
 pub use public_types::{
     Node,
     Edge,
@@ -44,61 +51,43 @@ pub use public_types::{
     GraphData,
 };
 
-pub use generators::{
-    complete_graph,
-    complete_graph_with_temporal,
-    sparse_graph,
-    sparse_graph_with_temporal, 
+// -----------------------------------------------------------------------------
+// Graph construction
+// -----------------------------------------------------------------------------
+pub use builder::{
+    GraphBuilder,
+    GraphBuildState,
 };
 
+// -----------------------------------------------------------------------------
+// Graph relationships and read-only views
+// -----------------------------------------------------------------------------
 pub use connection::{
     Connection,
     Link,
 };
 
 pub use adjacency::{
-    Adjacency,
     AdjacencyView,
-    Adjacencies,
     ConnectionView,
     LinkView,
 };
 
-pub use interface::{
-    Interface,
-    ExternalToEngineId,
-    EngineToExternalId,
-};
+pub use core_graph::EdgeView;
 
-pub use metadata::{
-    Metadata,
-    NodeData,
-    EdgeData,
-    NodesById,
-    EdgeDataById,
-};
-
-pub use core_graph::{
-    CoreGraph,
-    EdgeRecord,
-    EdgeView,
-    EdgesById,
-    EdgesByConnectionHash,
-};
-
-pub use builder::{
-    GraphBuilder,
-    GraphBuildState,
-};
-
+// -----------------------------------------------------------------------------
+// Errors
+// -----------------------------------------------------------------------------
 pub use errors::{
     GraphError,
     EdgeBuildErrors,
     InvalidEdgeEndpoint,
     DuplicateLogicalEdge,
-    RelaxationDispatchError,
 };
 
+// -----------------------------------------------------------------------------
+// Algorithms
+// -----------------------------------------------------------------------------
 pub use algorithms::{
     basic_bfs,
     basic_dfs,
@@ -108,25 +97,30 @@ pub use algorithms::{
     basic_astar,
     basic_tarjan,
     basic_kosaraju,
-    LocalWork,
-    LocalDistanceState,
-    RelaxationBatch,
-    RelaxationDispatcher,
-    PipelineState,
-    PipelineCoordinator,
-    PipelineEvent,
-    PipelineEventChannel,
 };
 
-use rayon::prelude::*;
+// -----------------------------------------------------------------------------
+// Graph generators
+// -----------------------------------------------------------------------------
+pub use generators::{
+    complete_graph,
+    complete_graph_with_temporal,
+    sparse_graph,
+    sparse_graph_with_temporal,
+};
+
+// =============================================================================
+// Internal imports
+// =============================================================================
+
+use interface::Interface;
+use metadata::Metadata;
+use core_graph::CoreGraph;
+
 
 // =============================================================================
 // Shared types
 // =============================================================================
-
-use jiff::ZonedDateTime;
-use serde_json::{Map, Value};
-use uuid::Uuid;
 
 pub type Properties = Map<String, Value>;
 pub type EngineId = Uuid;
