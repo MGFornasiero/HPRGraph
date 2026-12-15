@@ -89,6 +89,8 @@ pub enum GraphError {
     InvalidBuildState,
 
     ParallelWorkerZero,
+
+    EdgeOnlyCollection,
 }
 
 

@@ -1,15 +1,7 @@
 use std::println;
 
 use hprg_core::{
-    Node,
-    Edge,
-    Nodes,
-    Edges,
-    GraphBuilder,
-    Direction,
-    Multiplicity,
-    TemporalMode,
-    EngineId,
+    Direction, Edge, Edges, EngineId, GraphBuilder, GraphConfig, Multiplicity, Node, Nodes, TemporalMode,
 
 };
 
@@ -352,6 +344,17 @@ fn main() {
         "\nLink for 54324 -> 54321:\n{}",
         &link
     );
+
+    // ---------------------------------------------------------------------
+    // Build Graph using GraphData
+    // ---------------------------------------------------------------------
+    
+    let mut data = GraphData::new(GraphConfig::default(), true);
+
+    data.add_node(node1.clone())?;
+    data.add_node(node3.clone())?;
+
+    data.add_edges(vec![edge1.clone()]);
 
     // ---------------------------------------------------------------------
     // TEST CORE GRAPH - BLOOM FILTERS

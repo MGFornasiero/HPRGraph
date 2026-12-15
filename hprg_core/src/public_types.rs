@@ -146,3 +146,102 @@ impl GraphConfig {
     }
 }
 
+
+// Graph data
+#[derive(Debug, Clone)]
+pub struct GraphData {
+    pub nodes: Option<Vec<Node>>,
+    pub edges: Vec<Edge>,
+    config: GraphConfig,
+}
+
+impl GraphData {
+    // ---------------------------------------------------------
+    // Constructors
+    // ---------------------------------------------------------
+
+    pub fn new(
+        config: GraphConfig,
+        with_nodes: bool,
+    ) -> Self {
+        Self {
+            config,
+            nodes: with_nodes.then(Vec::new),
+            edges: Vec::new(),
+        }
+    }
+
+    pub fn from_lists(
+        config: GraphConfig,
+        nodes: Option<Vec<Node>>,
+        edges: Vec<Edge>,
+    ) -> Self {
+        Self {
+            config,
+            nodes,
+            edges,
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Configuration
+    // ---------------------------------------------------------
+
+    pub fn config(&self) -> &GraphConfig {
+        &self.config
+    }
+
+    // ---------------------------------------------------------
+    // Nodes
+    // ---------------------------------------------------------
+
+    pub fn add_node(
+        &mut self,
+        node: Node,
+    ) -> Result<(), GraphError> {
+        match &mut self.nodes {
+            Some(nodes) => {
+                nodes.push(node);
+                Ok(())
+            }
+            None => Err(GraphError::EdgeOnlyCollection),
+        }
+    }
+
+    pub fn add_nodes<I>(
+        &mut self,
+        nodes: I,
+    ) -> Result<(), GraphError>
+    where
+        I: IntoIterator<Item = Node>,
+    {
+        match &mut self.nodes {
+            Some(existing) => {
+                existing.extend(nodes);
+                Ok(())
+            }
+            None => Err(GraphError::EdgeOnlyCollection),
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Edges
+    // ---------------------------------------------------------
+
+    pub fn add_edge(
+        &mut self,
+        edge: Edge,
+    ) {
+        self.edges.push(edge);
+    }
+
+    pub fn add_edges<I>(
+        &mut self,
+        edges: I,
+    )
+    where
+        I: IntoIterator<Item = Edge>,
+    {
+        self.edges.extend(edges);
+    }
+}
