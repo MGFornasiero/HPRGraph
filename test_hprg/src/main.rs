@@ -6,7 +6,7 @@ use hprg_core::{
 };
 use hprg_core::{
     complete_graph,
-}
+};
 
 use hprg_core::{
     basic_bfs,
