@@ -97,7 +97,6 @@ pub enum GraphError {
     TemporalIteratorExhausted,
     TemporalGeneratorRequired,
     TemporalGeneratorNotAllowed,
-    TemporalIteratorExhausted,
 }
 
 
