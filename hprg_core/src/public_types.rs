@@ -5,6 +5,7 @@ use crate::{
     Properties,
     EngineId,
     Connection,
+    GraphError,
 };
 
 use crate::connection::deterministic_uuid;

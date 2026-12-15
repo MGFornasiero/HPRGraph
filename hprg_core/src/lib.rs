@@ -39,6 +39,7 @@ pub use public_types::{
     Multiplicity,
     TemporalMode,
     GraphConfig,
+    GraphData,
 };
 
 pub use connection::{

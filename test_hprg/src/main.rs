@@ -1,7 +1,7 @@
 use std::println;
 
 use hprg_core::{
-    Direction, Edge, Edges, EngineId, GraphBuilder, GraphConfig, Multiplicity, Node, Nodes, TemporalMode,
+    Direction, Edge, Edges, EngineId, GraphBuilder, GraphConfig, Multiplicity, Node, Nodes, TemporalMode,GraphData,
 
 };
 
