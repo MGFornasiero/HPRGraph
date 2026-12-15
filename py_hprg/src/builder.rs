@@ -6,6 +6,13 @@ use hprg_core::{
     GraphBuildState as CoreGraphBuildState,
 };
 
+use hprg_core::{
+    Direction as CoreDirection,
+    Multiplicity as CoreMultiplicity,
+    TemporalMode as CoreTemporalMode,
+    GraphBuilder as CoreGraphBuilder,
+};
+
 use crate::public_types::{
     Direction,
     Multiplicity,
