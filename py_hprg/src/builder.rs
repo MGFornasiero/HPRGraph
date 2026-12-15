@@ -87,24 +87,38 @@ impl GraphBuilder {
 
     #[new]
     #[pyo3(signature = (
-        direction = Direction::Directed,
-        multiplicity = Multiplicity::Multi,
-        temporal = TemporalMode::Optional
+        direction = None,
+        multiplicity = None,
+        temporal = None
     ))]
     fn new(
-        direction: Direction,
-        multiplicity: Multiplicity,
-        temporal: TemporalMode,
+        direction: Option<PyRef<'_, Direction>>,
+        multiplicity: Option<PyRef<'_, Multiplicity>>,
+        temporal: Option<PyRef<'_, TemporalMode>>,
     ) -> Self {
 
-        let inner = CoreGraphBuilder::new(
-            direction.into(),
-            multiplicity.into(),
-            temporal.into(),
-        );
+        let direction = direction
+            .map(|value| *value)
+            .unwrap_or(Direction::Directed);
+
+        let multiplicity = multiplicity
+            .map(|value| *value)
+            .unwrap_or(Multiplicity::Multi);
+
+        let temporal = temporal
+            .map(|value| *value)
+            .unwrap_or(TemporalMode::Optional);
+
+        let direction: CoreDirection = direction.into();
+        let multiplicity: CoreMultiplicity = multiplicity.into();
+        let temporal: CoreTemporalMode = temporal.into();
 
         Self {
-            inner: Some(inner),
+            inner: Some(CoreGraphBuilder::new(
+                direction,
+                multiplicity,
+                temporal,
+            )),
             building_state: GraphBuildState::Initialize,
         }
     }
