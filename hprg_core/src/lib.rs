@@ -110,13 +110,49 @@ pub use generators::{
 };
 
 // =============================================================================
-// Internal imports
+// Internal API - visible only within hprg_core
 // =============================================================================
 
-use interface::Interface;
-use metadata::Metadata;
-use core_graph::CoreGraph;
+pub(crate) use adjacency::{
+    Adjacency,
+    Adjacencies,
+};
 
+pub(crate) use interface::{
+    Interface,
+    ExternalToEngineId,
+    EngineToExternalId,
+};
+
+pub(crate) use metadata::{
+    Metadata,
+    NodeData,
+    EdgeData,
+    NodesById,
+    EdgeDataById,
+};
+
+pub(crate) use core_graph::{
+    CoreGraph,
+    EdgeRecord,
+    EdgesById,
+    EdgesByConnectionHash,
+};
+
+pub(crate) use errors::{
+    RelaxationDispatchError,
+};
+
+pub(crate) use algorithms::{
+    LocalWork,
+    LocalDistanceState,
+    RelaxationBatch,
+    RelaxationDispatcher,
+    PipelineState,
+    PipelineCoordinator,
+    PipelineEvent,
+    PipelineEventChannel,
+};
 
 // =============================================================================
 // Shared types
