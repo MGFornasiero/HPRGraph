@@ -1,13 +1,15 @@
 use pyo3::prelude::*;
 
-#[pyfunction]
-fn add(left: u64, right: u64) -> u64 {
-    // Make sure this matches your core crate's name
-    hprg_core::add(left, right)
-}
+mod public_types;
+mod builder;
+mod graph;
 
 #[pymodule]
 fn py_hprg(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(add, m)?)?;
+
+    public_types::register(m)?;
+    builder::register(m)?;
+    graph::register(m)?;
+
     Ok(())
 }
