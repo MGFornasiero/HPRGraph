@@ -2,7 +2,6 @@ use pyo3::prelude::*;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 
 use hprg_core::{
-    GraphBuilder as CoreGraphBuilder,
     GraphBuildState as CoreGraphBuildState,
 };
 
