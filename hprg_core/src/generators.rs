@@ -12,9 +12,10 @@ use crate::{
 
 use rand::{
     rngs::StdRng,
-    Rng,
+    RngExt,
     SeedableRng,
 };
+
 
 // ============================================================================
 // Sparse graph utilities
@@ -27,7 +28,7 @@ use rand::{
 fn sparse_rng(seed: Option<u64>) -> StdRng {
     match seed {
         Some(seed) => StdRng::seed_from_u64(seed),
-        None => StdRng::from_entropy(),
+        None => rand::make_rng::<StdRng>(),
     }
 }
 
@@ -78,7 +79,7 @@ pub fn sparse_graph(
     let mut rng = sparse_rng(seed);
 
     let edges = complete_pairs(n, &direction, allow_loop)
-        .filter(|_| rng.gen::<f64>() <= probability)
+        .filter(|_| rng.random::<f64>() <= probability)
         .enumerate()
         .map(|(id, (from, to))| {
             Edge::new_basic(
@@ -130,7 +131,7 @@ where
 
     for (id, (from, to)) in
         complete_pairs(n, &direction, allow_loop)
-            .filter(|_| rng.gen::<f64>() <= probability)
+            .filter(|_| rng.random::<f64>() <= probability)
             .enumerate()
     {
         let timestamp = timestamps
