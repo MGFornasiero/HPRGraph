@@ -204,30 +204,39 @@ impl GraphConfig {
 impl GraphConfig {
     #[new]
     #[pyo3(signature = (
-        direction = Direction::Directed,
-        multiplicity = Multiplicity::Multi,
-        temporal = TemporalMode::Optional,
-        allow_loop = true
+        direction = None,
+        multiplicity = None,
+        temporal = None
     ))]
     fn new(
-        direction: Direction,
-        multiplicity: Multiplicity,
-        temporal: TemporalMode,
-        allow_loop: bool,
+        direction: Option<PyRef<'_, Direction>>,
+        multiplicity: Option<PyRef<'_, Multiplicity>>,
+        temporal: Option<PyRef<'_, TemporalMode>>,
     ) -> Self {
-        let inner = CoreGraphConfig::new(
-            direction.into(),
-            multiplicity.into(),
-            temporal.into(),
-            allow_loop,
-        );
+
+        let direction = direction
+            .map(|value| *value)
+            .unwrap_or(Direction::Directed);
+
+        let multiplicity = multiplicity
+            .map(|value| *value)
+            .unwrap_or(Multiplicity::Multi);
+
+        let temporal = temporal
+            .map(|value| *value)
+            .unwrap_or(TemporalMode::Optional);
+
+        let direction: CoreDirection = direction.into();
+        let multiplicity: CoreMultiplicity = multiplicity.into();
+        let temporal: CoreTemporalMode = temporal.into();
 
         Self {
-            inner,
-            direction,
-            multiplicity,
-            temporal,
-            allow_loop,
+            inner: Some(CoreGraphBuilder::new(
+                direction,
+                multiplicity,
+                temporal,
+            )),
+            building_state: GraphBuildState::Initialize,
         }
     }
 
