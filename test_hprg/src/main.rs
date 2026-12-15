@@ -6,6 +6,7 @@ use hprg_core::{
 };
 use hprg_core::{
     complete_graph,
+    sparse_graph
 };
 
 use hprg_core::{
@@ -364,15 +365,37 @@ fn main() {
     // Generators
     // ---------------------------------------------------------------------
 
-    let config = GraphConfig::new(
-        Direction::Directed,
-        Multiplicity::Single,
-        TemporalMode::Disabled,
-        false,
-    );
+    // let config = GraphConfig::new(
+    //     Direction::Directed,
+    //     Multiplicity::Single,
+    //     TemporalMode::Disabled,
+    //     false,
+    // );
 
-    let gdata = complete_graph(100, config).unwrap();
+    let gdata = complete_graph(
+        100, 
+        GraphConfig::new(
+            Direction::Directed,
+            Multiplicity::Single,
+            TemporalMode::Disabled,
+            false,
+        )
+    ).unwrap();
     println!("Complete graph generator \n{}\n",gdata);
+
+    let sg_data = sparse_graph(
+        1000,
+        GraphConfig::new(
+            Direction::Directed,
+            Multiplicity::Single,
+            TemporalMode::Disabled,
+            false,
+        ),
+        0.1,
+        Some(42),
+    ).unwrap();
+
+    println!("Complete graph generator \n{}\n",sg_data);
 
     // ---------------------------------------------------------------------
     // TEST CORE GRAPH - BLOOM FILTERS

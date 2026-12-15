@@ -10,6 +10,147 @@ use crate::{
     TemporalMode,
 };
 
+use rand::{
+    rngs::StdRng,
+    Rng,
+    SeedableRng,
+};
+
+// ============================================================================
+// Sparse graph utilities
+// ============================================================================
+
+/// Initializes the random number generator.
+///
+/// A provided seed produces a deterministic sequence.
+/// Without a seed, entropy is obtained from the system.
+fn sparse_rng(seed: Option<u64>) -> StdRng {
+    match seed {
+        Some(seed) => StdRng::seed_from_u64(seed),
+        None => StdRng::from_entropy(),
+    }
+}
+
+/// Validates the probability parameter.
+fn validate_probability(
+    probability: f64,
+) -> Result<(), GraphError> {
+    if !probability.is_finite()
+        || !(0.0..=1.0).contains(&probability)
+    {
+        return Err(GraphError::InvalidProbability(probability));
+    }
+
+    Ok(())
+}
+
+// ============================================================================
+// Sparse graph
+// ============================================================================
+
+/// Generates a random sparse graph.
+///
+/// Each permitted edge is independently generated
+/// with the specified probability.
+///
+/// Accepted temporal modes:
+/// - Disabled
+/// - Optional
+///
+/// Required mode returns an error.
+pub fn sparse_graph(
+    n: usize,
+    config: GraphConfig,
+    probability: f64,
+    seed: Option<u64>,
+) -> Result<GraphData, GraphError> {
+    if matches!(config.temporal, TemporalMode::Required) {
+        return Err(GraphError::TemporalGeneratorRequired);
+    }
+
+    validate_probability(probability)?;
+
+    let direction = config.direction.clone();
+    let allow_loop = config.allow_loop;
+
+    let mut data = complete_graph_data(n, config)?;
+
+    let mut rng = sparse_rng(seed);
+
+    let edges = complete_pairs(n, &direction, allow_loop)
+        .filter(|_| rng.gen::<f64>() <= probability)
+        .enumerate()
+        .map(|(id, (from, to))| {
+            Edge::new_basic(
+                id.to_string(),
+                from.to_string(),
+                to.to_string(),
+            )
+        });
+
+    data.add_edges(edges);
+
+    Ok(data)
+}
+
+// ============================================================================
+// Sparse graph with temporal information
+// ============================================================================
+
+/// Generates a random sparse graph with temporal information.
+///
+/// Accepted temporal mode:
+/// - Required
+///
+/// One timestamp is consumed for each generated edge.
+/// No timestamp is consumed for rejected edge candidates.
+pub fn sparse_graph_with_temporal<I>(
+    n: usize,
+    config: GraphConfig,
+    probability: f64,
+    seed: Option<u64>,
+    timestamps: I,
+) -> Result<GraphData, GraphError>
+where
+    I: IntoIterator<Item = ZonedDateTime>,
+{
+    if !matches!(config.temporal, TemporalMode::Required) {
+        return Err(GraphError::TemporalGeneratorNotAllowed);
+    }
+
+    validate_probability(probability)?;
+
+    let direction = config.direction.clone();
+    let allow_loop = config.allow_loop;
+
+    let mut data = complete_graph_data(n, config)?;
+
+    let mut rng = sparse_rng(seed);
+    let mut timestamps = timestamps.into_iter();
+
+    for (id, (from, to)) in
+        complete_pairs(n, &direction, allow_loop)
+            .filter(|_| rng.gen::<f64>() <= probability)
+            .enumerate()
+    {
+        let timestamp = timestamps
+            .next()
+            .ok_or(GraphError::TemporalIteratorExhausted)?;
+
+        let mut edge = Edge::new_basic(
+            id.to_string(),
+            from.to_string(),
+            to.to_string(),
+        );
+
+        edge.timestamp = Some(timestamp);
+
+        data.add_edge(edge);
+    }
+
+    Ok(data)
+}
+
 // ============================================================================
 // Internal utilities
 // ============================================================================

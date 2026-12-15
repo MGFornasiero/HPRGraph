@@ -14,3 +14,4 @@ fastbloom = "0.17.0"
 xxhash-rust = { version = "0.8.19", features = ["xxh3"] }
 rayon = "1.12"
 crossbeam-channel = "0.5"
+rand = "0.10.5"

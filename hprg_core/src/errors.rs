@@ -97,6 +97,8 @@ pub enum GraphError {
     TemporalIteratorExhausted,
     TemporalGeneratorRequired,
     TemporalGeneratorNotAllowed,
+
+    InvalidProbability(f64),
 }
 
 
@@ -148,6 +150,14 @@ impl fmt::Display for GraphError {
                 write!(
                     formatter,
                     "temporal iterator exhausted before all edges were generated"
+                )
+            }
+
+            Self::InvalidProbability(probability) => {
+                write!(
+                    formatter,
+                    "invalid edge probability: {} (expected a value between 0 and 1)",
+                    probability
                 )
             }
 
