@@ -351,8 +351,8 @@ fn main() {
     
     let mut data = GraphData::new(GraphConfig::default(), true);
 
-    data.add_node(node1.clone())?;
-    data.add_node(node3.clone())?;
+    data.add_node(node1.clone()).unwrap();
+    data.add_node(node3.clone()).unwrap();
 
     data.add_edges(vec![edge1.clone()]);
 
