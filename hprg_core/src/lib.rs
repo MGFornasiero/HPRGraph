@@ -47,6 +47,8 @@ pub use public_types::{
 pub use generators::{
     complete_graph,
     complete_graph_with_temporal,
+    sparse_graph,
+    sparse_graph_with_temporal, 
 };
 
 pub use connection::{

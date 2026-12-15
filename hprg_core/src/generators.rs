@@ -58,7 +58,7 @@ fn validate_probability(
 /// - Disabled
 /// - Optional
 ///
-/// Required mode returns an error.
+/// Required mode returns an error. 
 pub fn sparse_graph(
     n: usize,
     config: GraphConfig,
