@@ -24,6 +24,8 @@ mod builder;
 mod errors;
 mod algorithms;
 
+mod generators;
+
 
 
 // =============================================================================
@@ -40,6 +42,11 @@ pub use public_types::{
     TemporalMode,
     GraphConfig,
     GraphData,
+};
+
+pub use generators::{
+    complete_graph,
+    complete_graph_with_temporal,
 };
 
 pub use connection::{

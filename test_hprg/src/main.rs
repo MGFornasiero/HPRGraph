@@ -4,6 +4,9 @@ use hprg_core::{
     Direction, Edge, Edges, EngineId, GraphBuilder, GraphConfig, Multiplicity, Node, Nodes, TemporalMode,GraphData,
 
 };
+use hprg_core::{
+    complete_graph,
+}
 
 use hprg_core::{
     basic_bfs,
@@ -355,6 +358,21 @@ fn main() {
     data.add_node(node3.clone()).unwrap();
 
     data.add_edges(vec![edge1.clone()]);
+
+
+    // ---------------------------------------------------------------------
+    // Generators
+    // ---------------------------------------------------------------------
+
+    let config = GraphConfig::new(
+        Direction::Directed,
+        Multiplicity::Single,
+        TemporalMode::Disabled,
+        false,
+    );
+
+    let gdata = complete_graph(100, config).unwrap();
+    println!("Complete graph generator \n{}\n",gdata);
 
     // ---------------------------------------------------------------------
     // TEST CORE GRAPH - BLOOM FILTERS

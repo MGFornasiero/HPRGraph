@@ -91,6 +91,13 @@ pub enum GraphError {
     ParallelWorkerZero,
 
     EdgeOnlyCollection,
+
+    TemporalDataRequired,
+    TemporalDataNotRequired,
+    TemporalIteratorExhausted,
+    TemporalGeneratorRequired,
+    TemporalGeneratorNotAllowed,
+    TemporalIteratorExhausted,
 }
 
 
@@ -121,6 +128,27 @@ impl fmt::Display for GraphError {
                 write!(
                     formatter,
                     "nodes must be initialized first"
+                )
+            }
+            
+            Self::TemporalGeneratorRequired => {
+                write!(
+                    formatter,
+                    "temporal generator required by graph configuration"
+                )
+            }
+
+            Self::TemporalGeneratorNotAllowed => {
+                write!(
+                    formatter,
+                    "temporal generator allowed only in Required mode"
+                )
+            }
+
+            Self::TemporalIteratorExhausted => {
+                write!(
+                    formatter,
+                    "temporal iterator exhausted before all edges were generated"
                 )
             }
 

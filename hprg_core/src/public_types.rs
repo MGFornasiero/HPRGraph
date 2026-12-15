@@ -26,6 +26,16 @@ pub struct Node {
     pub properties: Option<Properties>,
 }
 
+impl Node {
+    pub fn new(id:String) -> Node {
+        Node { 
+            id, 
+            name: None, 
+            properties: None 
+        }
+    }
+}
+
 impl std::fmt::Display for Node {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.name {
@@ -45,6 +55,24 @@ pub struct Edge {
     pub weight: Option<f64>,
     pub timestamp: Option<ZonedDateTime>,
     pub properties: Option<Properties>,
+}
+
+impl Edge {
+    pub fn new_basic(id: String, from: String, to: String) -> Edge {
+        Edge { id, from, to, name: None, weight: None, timestamp: None, properties: None }
+    }
+
+    pub fn new(
+        id: String,
+        from: String,
+        to: String,
+        name: Option<String>,
+        weight: Option<f64>,
+        timestamp: Option<ZonedDateTime>,
+        properties: Option<Properties>
+    ) -> Edge {
+        Edge { id, from, to, name, weight, timestamp, properties }
+    }
 }
 
 pub type Nodes = Vec<Node>;
@@ -154,6 +182,21 @@ pub struct GraphData {
     pub nodes: Option<Vec<Node>>,
     pub edges: Vec<Edge>,
     config: GraphConfig,
+}
+
+impl std::fmt::Display for GraphData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "GraphData [nodes: {}, edges: {}, {}]",
+            match &self.nodes {
+                Some(nodes) => format!("Some({})", nodes.len()),
+                None => "None".to_string(),
+            },
+            self.edges.len(),
+            self.config,
+        )
+    }
 }
 
 impl GraphData {
