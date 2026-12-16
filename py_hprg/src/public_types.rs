@@ -1,6 +1,7 @@
 use pyo3::prelude::*;
 use pyo3::exceptions::PyValueError;
 use pyo3::types::PyAny;
+use pyo3::types::PyDict;
 
 use pythonize::{depythonize, pythonize};
 
@@ -657,6 +658,36 @@ impl GraphData {
             .map(|edge| edge.to_core());
 
         self.inner.add_edges(edges);
+    }
+
+    fn to_networkx_edges(
+        &self,
+        py: Python<'_>,
+    ) -> PyResult<Vec<(String, String, Py<PyDict>)>> {
+
+        let mut result = Vec::with_capacity(self.inner.edges.len());
+
+        for edge in &self.inner.edges {
+
+            let attributes = PyDict::new(py);
+
+            attributes.set_item("id", &edge.id)?;
+            attributes.set_item("name", &edge.name)?;
+            attributes.set_item("weight", edge.weight)?;
+
+            attributes.set_item(
+                "timestamp",
+                edge.timestamp.as_ref().map(|t| t.to_string()),
+            )?;
+
+            result.push((
+                edge.from.clone(),
+                edge.to.clone(),
+                attributes.unbind(),
+            ));
+        }
+
+        Ok(result)
     }
 
     // -------------------------------------------------------------------------
