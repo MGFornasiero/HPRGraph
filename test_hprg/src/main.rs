@@ -31,51 +31,74 @@ fn main() {
     let node1 = Node {
         id: String::from("54321"),
         name: Some(String::from("Tizio")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node2 = Node {
         id: String::from("54322"),
         name: Some(String::from("Caio")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node3 = Node {
         id: String::from("54323"),
         name: Some(String::from("Sempronio")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node4 = Node {
         id: String::from("54324"),
         name: Some(String::from("Mevio")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node5 = Node {
         id: String::from("54325"),
         name: Some(String::from("Tizia")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node6 = Node {
         id: String::from("n5"),
         name: Some(String::from("Tizix")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node7 = Node {
         id: String::from("n6"),
         name: Some(String::from("Tizix")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
 
     let node8 = Node {
         id: String::from("n7"),
         name: Some(String::from("Tizix")),
+        weight: Some(1.0),
+        capacity: None,
+        cost: None,
         properties: None,
     };
-
 
     // ---------------------------------------------------------------------
     // TEST EDGES
@@ -182,7 +205,7 @@ fn main() {
         properties: None,
     };
 
-        let edgel0 = Edge {
+    let edgel0 = Edge {
         id: String::from("110"),
         from: String::from("54325"),
         to: String::from("54325"),
