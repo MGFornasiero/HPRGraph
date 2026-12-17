@@ -5,7 +5,7 @@ use crate::{
     Properties,
 };
 
-pub type NodesById = AHashMap<EngineId, NodeData>;
+pub type NodesDataById = AHashMap<EngineId, NodeData>;
 pub type EdgeDataById = AHashMap<EngineId, EdgeData>;
 
 #[derive(Debug, Clone)]
@@ -24,6 +24,6 @@ pub struct EdgeData {
 
 #[derive(Debug, Clone)]
 pub struct Metadata {
-    pub nodes_by_id: NodesById,
+    pub node_data_by_id: NodesDataById,
     pub edge_data_by_id: EdgeDataById,
 }

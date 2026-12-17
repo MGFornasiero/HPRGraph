@@ -16,7 +16,30 @@ use crate::{
 
 
 pub type EdgesById = AHashMap<EngineId, EdgeRecord>;
+pub type NodesById = AHashMap<EngineId, NodeRecord>;
 pub type EdgesByConnectionHash = AHashMap<u64, Vec<EngineId>>;
+
+#[derive(Debug, Clone)]
+pub struct NodeRecord {
+    pub weight: Option<f64>,
+    pub capacity: Option<f64>,
+    pub cost: Option<f64>,
+}
+
+impl NodeRecord {
+    #[inline]
+    pub fn new(
+        weight: Option<f64>,
+        capacity: Option<f64>,
+        cost: Option<f64>,
+    ) -> Self {
+        Self {
+            weight,
+            capacity,
+            cost,
+        }
+    }
+}
 
 /// Internal computational representation of a directed edge.
 ///
@@ -62,11 +85,19 @@ pub struct EdgeView<'a> {
     pub record: &'a EdgeRecord,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct NodeView<'a> {
+    pub node_id: EngineId,
+    pub record: &'a NodeRecord,
+}
+
 #[derive(Debug)] // valutare altri derive in itinere
 pub struct CoreGraph {
     pub configs: GraphConfig,
 
     pub edges_by_id: EdgesById,
+    pub nodes_by_id: NodesById,
+
     pub adjacencies: Adjacencies,
     pub edges_by_connection_hash: EdgesByConnectionHash,
 
@@ -214,6 +245,22 @@ impl CoreGraph {
 
         Ok(EdgeView {
             edge_id: *edge_id,
+            record,
+        })
+    }
+
+    #[inline]
+    pub fn get_node(
+        &self,
+        node_id: &EngineId,
+    ) -> Result<NodeView<'_>, GraphError> {
+        let record = self
+            .nodes_by_id
+            .get(node_id)
+            .ok_or(GraphError::FindingNodeId)?;
+
+        Ok(NodeView {
+            node_id: *node_id,
             record,
         })
     }

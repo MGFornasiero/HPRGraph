@@ -20,18 +20,21 @@ use crate::connection::deterministic_uuid;
 pub struct Node {
     pub id: String,
     pub name: Option<String> ,
-    //pub weight: Option<f64> ,
-    //pub capacity: Option<f64>,
-    //pub cost: Option<f64>, //costs or penalties
+    pub weight: Option<f64> ,
+    pub capacity: Option<f64>,
+    pub cost: Option<f64>, //costs or penalties
     pub properties: Option<Properties>,
 }
 
 impl Node {
-    pub fn new(id:String) -> Node {
-        Node { 
-            id, 
-            name: None, 
-            properties: None 
+    pub fn new(id: String) -> Node {
+        Node {
+            id,
+            name: None,
+            weight: None,
+            capacity: None,
+            cost: None,
+            properties: None,
         }
     }
 }

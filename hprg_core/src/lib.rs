@@ -74,7 +74,14 @@ pub use adjacency::{
     LinkView,
 };
 
-pub use core_graph::EdgeView;
+pub(crate) use core_graph::{
+    CoreGraph,
+    EdgeRecord,
+    EdgesById,
+    EdgesByConnectionHash,
+    NodeRecord,
+    NodesById,
+};
 
 // -----------------------------------------------------------------------------
 // Errors
@@ -129,7 +136,7 @@ pub(crate) use metadata::{
     Metadata,
     NodeData,
     EdgeData,
-    NodesById,
+    NodesDataById,
     EdgeDataById,
 };
 
@@ -497,7 +504,7 @@ impl GraphNodeIteration for Graph {
     fn iter_node_ids(
         &self,
     ) -> impl Iterator<Item = EngineId> + '_ {
-        self.metadata
+        self.core
             .nodes_by_id
             .keys()
             .copied()

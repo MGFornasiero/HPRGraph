@@ -26,7 +26,7 @@ use crate::{
     Multiplicity,
     NodeData,
     Nodes,
-    NodesById,
+    NodesDataById,
     TemporalMode,
 
     Metadata, 
@@ -36,7 +36,11 @@ use crate::{
     Graph, 
 };
 
-use crate::core_graph::EdgeRecord;
+use crate::core_graph::{
+    EdgeRecord,
+    NodeRecord,
+    NodesById,
+};
 
 use crate::errors::{
     DuplicateLogicalEdge,
@@ -688,12 +692,6 @@ impl<'a> EdgeBuildArtifacts<'a> {
     }
 }
 
-
-
-
-
-
-
 /// Builds all graph components locally and commits them to its fields only after
 /// a complete validation pass. UUIDs are deliberately retained as internal IDs
 /// to keep ID stability across future persisted and partially materialized graphs.
@@ -768,7 +766,7 @@ pub struct GraphBuilder {
     /// - optional free-form properties.
     ///
     /// Final destination: Metadata::nodes.
-    nodes_by_id: Option<NodesById>,
+    node_data_by_id: Option<NodesDataById>,
 
     /// Optional descriptive data associated with edges.
     ///
@@ -798,6 +796,8 @@ pub struct GraphBuilder {
     ///
     /// Final destination: CoreGraph.
     edges_by_id: Option<EdgesById>,
+
+    nodes_by_id: Option<NodesById>,
 
     /// Traversal-oriented adjacency representation.
     ///
@@ -890,8 +890,9 @@ impl GraphBuilder {
             external_node_ids_by_engine_id: None,
             edge_ids_by_external_id: None,
             external_edge_ids_by_engine_id: None,
-            nodes_by_id: None,
+            node_data_by_id: None,
             edges_by_id: None,
+            nodes_by_id: None,
             edge_data_by_id: None,
             adjacencies: None,
             edges_by_connection_hash: None,
@@ -909,44 +910,81 @@ impl GraphBuilder {
         nodes: Nodes,
     ) -> Result<GraphBuildState, GraphError> {
         let node_count = nodes.len();
+
         let mut duplicate_node_ids = Vec::new();
 
         let mut node_ids_by_external_id =
             ExternalToEngineId::with_capacity(node_count);
+
         let mut external_node_ids_by_engine_id =
             EngineToExternalId::with_capacity(node_count);
-        let mut nodes_by_id = NodesById::with_capacity(node_count);
+
+        let mut node_data_by_id =
+            NodesDataById::with_capacity(node_count);
+
+        let mut nodes_by_id =
+            NodesById::with_capacity(node_count);
 
         for node in nodes {
-            // Check before generating and inserting the UUID so a duplicate does
-            // not create temporary records that will necessarily be discarded.
             if node_ids_by_external_id.contains_key(&node.id) {
                 duplicate_node_ids.push(node.id);
                 continue;
             }
 
             let node_id = Uuid::new_v4();
-            node_ids_by_external_id.insert(node.id.clone(), node_id);
-            external_node_ids_by_engine_id.insert(node_id, node.id);
-            nodes_by_id.insert(
+
+            // Interface
+            node_ids_by_external_id.insert(
+                node.id.clone(),
+                node_id,
+            );
+
+            external_node_ids_by_engine_id.insert(
+                node_id,
+                node.id,
+            );
+
+            // Metadata
+            node_data_by_id.insert(
                 node_id,
                 NodeData {
                     name: node.name,
                     properties: node.properties,
                 },
             );
+
+            // CoreGraph
+            nodes_by_id.insert(
+                node_id,
+                NodeRecord {
+                    weight: node.weight,
+                    capacity: node.capacity,
+                    cost: node.cost,
+                },
+            );
         }
 
         if !duplicate_node_ids.is_empty() {
-            return Err(GraphError::DuplicateNodeIds(duplicate_node_ids));
+            return Err(
+                GraphError::DuplicateNodeIds(duplicate_node_ids)
+            );
         }
 
-        // Commit only after the complete input set has passed validation.
-        self.node_ids_by_external_id = Some(node_ids_by_external_id);
-        self.external_node_ids_by_engine_id = Some(external_node_ids_by_engine_id);
-        self.nodes_by_id = Some(nodes_by_id);
+        // Commit only after successful validation.
+        self.node_ids_by_external_id =
+            Some(node_ids_by_external_id);
 
-        self.building_state = GraphBuildState::NodesBuilt;
+        self.external_node_ids_by_engine_id =
+            Some(external_node_ids_by_engine_id);
+
+        self.node_data_by_id =
+            Some(node_data_by_id);
+
+        self.nodes_by_id =
+            Some(nodes_by_id);
+
+        self.building_state =
+            GraphBuildState::NodesBuilt;
 
         Ok(GraphBuildState::NodesBuilt)
     }
@@ -1209,8 +1247,8 @@ impl GraphBuilder {
     ) -> Result<Metadata, GraphError> {
 
         let metadata = Metadata {
-            nodes_by_id: self
-                .nodes_by_id
+            node_data_by_id: self
+                .node_data_by_id
                 .take()
                 .ok_or(GraphError::NodesNotInitialized)?,
 
@@ -1230,6 +1268,11 @@ impl GraphBuilder {
 
         let core = CoreGraph {
             configs: self.configs.clone(),
+
+            nodes_by_id: self
+                .nodes_by_id
+                .take()
+                .ok_or(GraphError::NodesNotInitialized)?,
 
             edges_by_id: self
                 .edges_by_id
