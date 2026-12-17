@@ -29,6 +29,7 @@ mod core_graph;
 mod builder;
 mod errors;
 mod algorithms;
+mod bloom;
 
 mod generators;
 
@@ -166,18 +167,7 @@ pub type ConnectionList = Vec<Connection>;
 
 
 
-// =============================================================================
-// Configuration and utilities
-// =============================================================================
 
-/// Temporary Bloom-filter sizes.
-///
-/// These values are placeholders for the initial prototype. They should later be
-/// supplied through the graph/builder configuration and calculated from the
-/// expected number of items and the desired false-positive rate.
-const XOR_BLOOM_FILTER_BITS: usize = 1_024;
-const CONNECTION_BLOOM_FILTER_BITS: usize = 1_024;
-const NODE_BLOOM_FILTER_BITS: usize = 1_024;
 
 // =============================================================================
 //     Graph traits

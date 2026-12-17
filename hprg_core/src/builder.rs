@@ -587,33 +587,29 @@ impl<'a> EdgeBuildArtifacts<'a> {
 
         let edge_count = edges_by_id.len();
 
-        let mut xor_connection_filter =
-            BloomFilter::with_num_bits(
-                XOR_BLOOM_FILTER_BITS,
-            )
-            .expected_items(edge_count);
+        let mut xor_connection_filter = Bloom::new(
+            XOR_BLOOM_FILTER_BITS,
+            edge_count,
+            EnumLayers::default(),
+        );
 
-        let mut connection_hash_filter =
-            BloomFilter::with_num_bits(
-                CONNECTION_BLOOM_FILTER_BITS,
-            )
-            .expected_items(edge_count);
+        let mut connection_hash_filter = Bloom::new(
+            CONNECTION_BLOOM_FILTER_BITS,
+            edge_count,
+            EnumLayers::default(),
+        );
 
-        let mut incoming_nodes_filter =
-            BloomFilter::with_num_bits(
-                NODE_BLOOM_FILTER_BITS,
-            )
-            .expected_items(
-                incoming_node_ids.len(),
-            );
+        let mut incoming_nodes_filter = Bloom::new(
+            NODE_BLOOM_FILTER_BITS,
+            incoming_node_ids.len(),
+            EnumLayers::default(),
+        );
 
-        let mut outgoing_nodes_filter =
-            BloomFilter::with_num_bits(
-                NODE_BLOOM_FILTER_BITS,
-            )
-            .expected_items(
-                outgoing_node_ids.len(),
-            );
+        let mut outgoing_nodes_filter = Bloom::new(
+            NODE_BLOOM_FILTER_BITS,
+            outgoing_node_ids.len(),
+            EnumLayers::default(),
+        );
 
         let incident_node_count =
             incoming_node_ids
@@ -622,13 +618,11 @@ impl<'a> EdgeBuildArtifacts<'a> {
                     outgoing_node_ids.len(),
                 );
 
-        let mut incident_nodes_filter =
-            BloomFilter::with_num_bits(
-                NODE_BLOOM_FILTER_BITS,
-            )
-            .expected_items(
-                incident_node_count,
-            );
+        let mut incident_nodes_filter = Bloom::new(
+            NODE_BLOOM_FILTER_BITS,
+            incident_node_count,
+            EnumLayers::default(),
+        );
 
         xor_connection_filter.insert_all(
             xor_signatures.iter(),

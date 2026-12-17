@@ -1,5 +1,6 @@
 use ahash::AHashMap;
-use fastbloom::BloomFilter;
+//use fastbloom::BloomFilter;
+use crate::bloom::Bloom;
 use jiff::ZonedDateTime;
 
 use crate::{
@@ -69,12 +70,13 @@ pub struct CoreGraph {
     pub adjacencies: Adjacencies,
     pub edges_by_connection_hash: EdgesByConnectionHash,
 
-    pub xor_connection_filter: BloomFilter,
-    pub connection_hash_filter: BloomFilter,
+    pub xor_connection_filter: Bloom,
+    pub connection_hash_filter: Bloom,
 
-    pub incoming_nodes_filter: BloomFilter,
-    pub outgoing_nodes_filter: BloomFilter,
-    pub incident_nodes_filter: BloomFilter,
+    pub incoming_nodes_filter: Bloom,
+    pub outgoing_nodes_filter: Bloom,
+    pub incident_nodes_filter: Bloom,
+
 }
 
 impl CoreGraph {
