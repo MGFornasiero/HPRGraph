@@ -11,13 +11,13 @@ use std::hash::Hash;
 /// These values are placeholders for the initial prototype. They should later be
 /// supplied through the graph/builder configuration and calculated from the
 /// expected number of items and the desired false-positive rate.
-const XOR_BLOOM_FILTER_BITS: [usize; 5] = [256, 512, 1024, 2048, 4096];
+pub(crate) const XOR_BLOOM_FILTER_BITS: [usize; 5] = [256, 512, 1024, 2048, 4096];
 
-const CONNECTION_BLOOM_FILTER_BITS: [usize; 5] = [256, 512, 1024, 2048, 4096]; // [ 1024, 2048, 4096 , 8192, 16384]
+pub(crate) const CONNECTION_BLOOM_FILTER_BITS: [usize; 5] = [256, 512, 1024, 2048, 4096]; // [ 1024, 2048, 4096 , 8192, 16384]
 
-const NODE_BLOOM_FILTER_BITS: [usize; 5] = [256, 512, 1024, 2048, 4096];
+pub(crate) const NODE_BLOOM_FILTER_BITS: [usize; 5] = [256, 512, 1024, 2048, 4096];
 
-const BLOOM_SEEDS: [u64; 5] = [
+pub(crate) const BLOOM_SEEDS: [u128; 5] = [
     0x9E3779B97F4A7C15,
     0xBF58476D1CE4E5B9,
     0x94D049BB133111EB,

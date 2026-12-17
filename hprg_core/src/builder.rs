@@ -1,5 +1,11 @@
 use ahash::{AHashMap, AHashSet};
-use fastbloom::BloomFilter;
+use crate::bloom::{
+    Bloom,
+    EnumLayers,
+    XOR_BLOOM_FILTER_BITS,
+    CONNECTION_BLOOM_FILTER_BITS,
+    NODE_BLOOM_FILTER_BITS,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -22,9 +28,6 @@ use crate::{
     Nodes,
     NodesById,
     TemporalMode,
-    CONNECTION_BLOOM_FILTER_BITS,
-    NODE_BLOOM_FILTER_BITS,
-    XOR_BLOOM_FILTER_BITS,
 
     Metadata, 
     Interface, 
@@ -187,11 +190,11 @@ struct FinalizedEdgeBuild {
     adjacencies: Adjacencies,
     edges_by_connection_hash: EdgesByConnectionHash,
 
-    xor_connection_filter: BloomFilter,
-    connection_hash_filter: BloomFilter,
-    incoming_nodes_filter: BloomFilter,
-    outgoing_nodes_filter: BloomFilter,
-    incident_nodes_filter: BloomFilter,
+    xor_connection_filter: Bloom,
+    connection_hash_filter: Bloom,
+    incoming_nodes_filter: Bloom,
+    outgoing_nodes_filter: Bloom,
+    incident_nodes_filter: Bloom,
 }
 
 
@@ -826,7 +829,7 @@ pub struct GraphBuilder {
     /// exact lookup when certainty is required.
     ///
     /// Final destination: CoreGraph.
-    xor_connection_filter: Option<BloomFilter>,
+    xor_connection_filter: Option<Bloom>,
 
     /// Probabilistic filter over stable connection hashes.
     ///
@@ -834,25 +837,26 @@ pub struct GraphBuilder {
     /// expected to exist before accessing the exact connection index.
     ///
     /// Final destination: CoreGraph.
-    connection_hash_filter: Option<BloomFilter>,
+    connection_hash_filter: Option<Bloom>,
 
     /// Probabilistic filter containing EngineIds of nodes having at least one
     /// incoming edge.
     ///
     /// Final destination: CoreGraph.
-    incoming_nodes_filter: Option<BloomFilter>,
+    incoming_nodes_filter: Option<Bloom>,
 
     /// Probabilistic filter containing EngineIds of nodes having at least one
     /// outgoing edge.
     ///
     /// Final destination: CoreGraph.
-    outgoing_nodes_filter: Option<BloomFilter>,
+    outgoing_nodes_filter: Option<Bloom>,
 
     /// Probabilistic filter containing EngineIds of nodes incident to at least
     /// one edge, regardless of direction.
     ///
     /// Final destination: CoreGraph.
-    incident_nodes_filter: Option<BloomFilter>,
+    incident_nodes_filter: Option<Bloom>,
+
 
     // =========================================================================
     // Graph information
