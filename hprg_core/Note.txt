@@ -1,0 +1,91 @@
+
+Nodi	Archi	    HPRGraphBFS	    NetworkX BFS
+100	    4.915	    0,173 ms	    0,269 ms	
+5.000	12.496.636	250,238 ms	    12,242 ms	
+10.000	49.994.944	839,098 ms	    29,156 ms	
+
+
+Nel file traversal, la BFS attuale esegue:
+
+if let Some(adjacency) = graph.get_adjacency_view(&node_id)? {
+    discovered.extend(
+        adjacency.iter_outgoing_links()
+            .map(|link| link.to_node_id)
+    );
+}
+
+Il problema è che tutti i vicini vengono copiati in discovered, anche quando sono già stati visitati. La deduplicazione avviene successivamente.
+
+Con 10.000 nodi e quasi 50 milioni di archi, significa potenzialmente generare e trasferire decine di milioni di UUID.
+
+Un UUID occupa 16 byte, quindi 50 milioni di riferimenti rappresentano circa 800 MB di dati movimentati, senza contare allocazioni, riallocazioni e strutture temporanee.
+
+Non è necessariamente tutta memoria contemporaneamente residente, ma è lavoro che la BFS deve eseguire.
+
+2. La deduplicazione avviene troppo tardi
+
+Nel codice attuale:
+
+for worker_results in discovered {
+    for node_id in worker_results {
+        let owner = node_partition(&node_id, worker_count);
+ 
+        if workers[owner].register(node_id) {
+            visited_nodes.push(node_id);
+        }
+    }
+}
+
+Ogni vicino viene:
+
+inserito nel vettore temporaneo;
+restituito al coordinatore;
+sottoposto a node_partition;
+controllato nel set visited;
+eventualmente inserito nella prossima frontiera.
+
+Questo avviene anche quando il nodo è già stato visitato.
+
+Con un solo worker, il partizionamento non serve: tutti i nodi appartengono necessariamente al worker 0.
+
+Eppure viene comunque eseguito.
+
+3. node_partition introduce hashing aggiuntivo
+
+Nel file shared:
+
+pub(super) fn node_partition(
+    node_id: &EngineId,
+    worker_count: usize,
+) -> usize {
+    (xxh3_64(node_id.as_bytes()) % worker_count as u64) as usize
+}
+
+
+Per worker_count = 1, il risultato è sempre zero.
+
+Quindi milioni di operazioni di hashing sono completamente inutili.
+
+Ma questo aspetto già c'era e non era lendo
+
+2. Un indizio importante: BFS e DFS impiegano praticamente lo stesso tempo
+
+A 5.000 nodi:
+
+BFS: 182,94 ms
+DFS: 183,15 ms
+
+Questa somiglianza è significativa.
+
+Nel codice attuale entrambe utilizzano:
+
+LocalWork;
+AHashSet<EngineId> per visited;
+get_adjacency_view;
+iter_outgoing_links;
+raccolta dei candidati;
+redistribuzione ai worker.
+
+La mia ipotesi principale si sposta quindi sul costo comune di attraversamento e raccolta dei vicini, piuttosto che sulla sola gestione della frontiera BFS.
+
+In un grafo così denso, il costo potrebbe essere dominato dall'elaborazione di milioni di riferimenti, indipendentemente dall'ordine BFS o DFS.
