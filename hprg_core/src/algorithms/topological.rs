@@ -1,5 +1,6 @@
 use crate::{EngineId, GraphAdjacency, GraphError, GraphNodeIteration, GraphStructuralInfo};
 use ahash::AHashMap;
+use crossbeam_channel::bounded;
 use rayon::prelude::*;
 
 use super::shared::node_partition;

@@ -182,6 +182,10 @@ impl LocalDistanceState {
         self.distances.is_empty()
     }
 
+    pub(super) fn into_distances(self) -> AHashMap<EngineId, f64> {
+        self.distances
+    }
+
     /// Applies a relaxation batch to the local distance partition.
     ///
     /// Returns a new batch containing only accepted improvements.

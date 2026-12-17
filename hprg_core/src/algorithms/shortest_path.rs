@@ -461,7 +461,7 @@ where
     let mut distances = AHashMap::new();
 
     for local_state in workers {
-        distances.extend(local_state.distances);
+        distances.extend(local_state.into_distances());
     }
 
     Ok(distances)
