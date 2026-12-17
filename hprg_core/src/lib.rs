@@ -81,6 +81,8 @@ pub(crate) use core_graph::{
     EdgesByConnectionHash,
     NodeRecord,
     NodesById,
+    EdgeView, 
+    NodeView,
 };
 
 // -----------------------------------------------------------------------------
@@ -140,12 +142,6 @@ pub(crate) use metadata::{
     EdgeDataById,
 };
 
-pub(crate) use core_graph::{
-    CoreGraph,
-    EdgeRecord,
-    EdgesById,
-    EdgesByConnectionHash,
-};
 
 pub(crate) use errors::{
     RelaxationDispatchError,
