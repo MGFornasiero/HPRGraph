@@ -1,4 +1,5 @@
 use crate::{EngineId, GraphAdjacency, GraphError, GraphNodeLookup};
+use ahash::AHashSet;
 use rayon::prelude::*;
 
 use super::shared::{LocalWork, node_partition};
@@ -23,6 +24,7 @@ where
     };
     let mut processed = 0;
     let mut discovered = Vec::new();
+    let mut discovered_set = AHashSet::new();
 
     while frontier_size.map_or(true, |size| processed < size) {
         let node_id = match order {
@@ -35,7 +37,11 @@ where
         processed += 1;
 
         if let Some(adjacency) = graph.get_adjacency_view(&node_id)? {
-            discovered.extend(adjacency.iter_outgoing_links().map(|link| link.to_node_id));
+            for neighbor_id in adjacency.outgoing_neighbors.iter().copied() {
+                if discovered_set.insert(neighbor_id) {
+                    discovered.push(neighbor_id);
+                }
+            }
         }
     }
 
@@ -55,7 +61,7 @@ where
 ///
 /// The traversal proceeds through synchronized BFS levels:
 /// 1. Each worker processes its current frontier.
-/// 2. Discovered neighbors are collected locally.
+/// 2. Discovered neighbors are collected locally and deduplicated.
 /// 3. The coordinator routes them to their owning workers.
 /// 4. Newly registered nodes form the next frontier.
 ///
@@ -233,4 +239,72 @@ where
     // ---------------------------------------------------------------------
 
     Ok(visited_nodes)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use crate::{Adjacency, AdjacencyView};
+
+    use super::*;
+
+    struct MockGraph {
+        start_node: EngineId,
+        adjacencies: HashMap<EngineId, Adjacency>,
+    }
+
+    impl GraphNodeLookup for MockGraph {
+        fn resolve_node(&self, external_id: &str) -> Result<EngineId, GraphError> {
+            if external_id == "start" {
+                Ok(self.start_node)
+            } else {
+                Err(GraphError::ExternalIdNotFound)
+            }
+        }
+    }
+
+    impl GraphAdjacency for MockGraph {
+        fn get_adjacency_view<'a>(
+            &'a self,
+            node_id: &'a EngineId,
+        ) -> Result<Option<AdjacencyView<'a>>, GraphError> {
+            Ok(self
+                .adjacencies
+                .get(node_id)
+                .map(|adjacency| AdjacencyView::new(node_id, adjacency)))
+        }
+    }
+
+    fn adjacency(outgoing_neighbors: Vec<EngineId>) -> Adjacency {
+        Adjacency {
+            incoming_neighbors: Vec::new(),
+            outgoing_neighbors,
+        }
+    }
+
+    #[test]
+    fn local_discovery_deduplicates_neighbors_in_first_seen_order() {
+        let first = EngineId::from_u128(1);
+        let second = EngineId::from_u128(2);
+        let shared = EngineId::from_u128(3);
+        let first_only = EngineId::from_u128(4);
+        let second_only = EngineId::from_u128(5);
+        let graph = MockGraph {
+            start_node: first,
+            adjacencies: HashMap::from([
+                (first, adjacency(vec![shared, first_only, shared])),
+                (second, adjacency(vec![shared, second_only])),
+            ]),
+        };
+        let mut local_work = LocalWork::new();
+        local_work.register(first);
+        local_work.register(second);
+
+        let discovered =
+            discover_local_neighbors(&graph, &mut local_work, TraversalOrder::BreadthFirst)
+                .unwrap();
+
+        assert_eq!(discovered, vec![shared, first_only, second_only]);
+    }
 }
