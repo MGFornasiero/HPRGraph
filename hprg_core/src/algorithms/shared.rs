@@ -65,6 +65,11 @@ impl LocalWork {
         }
     }
 
+    #[inline]
+    pub fn has_visited(&self, node_id: &EngineId) -> bool {
+        self.visited.contains(node_id)
+    }
+
     /// Returns the next node using FIFO order.
     ///
     /// Suitable for breadth-first traversal (BFS).

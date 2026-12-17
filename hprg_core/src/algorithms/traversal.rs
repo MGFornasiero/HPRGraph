@@ -14,6 +14,8 @@ fn discover_local_neighbors<G>(
     graph: &G,
     local_work: &mut LocalWork,
     order: TraversalOrder,
+    worker_index: usize,
+    worker_count: usize,
 ) -> Result<Vec<EngineId>, GraphError>
 where
     G: GraphAdjacency,
@@ -38,6 +40,12 @@ where
 
         if let Some(adjacency) = graph.get_adjacency_view(&node_id)? {
             for neighbor_id in adjacency.outgoing_neighbors.iter().copied() {
+                if node_partition(&neighbor_id, worker_count) == worker_index
+                    && local_work.has_visited(&neighbor_id)
+                {
+                    continue;
+                }
+
                 if discovered_set.insert(neighbor_id) {
                     discovered.push(neighbor_id);
                 }
@@ -115,8 +123,15 @@ where
 
         let discovered: Result<Vec<Vec<EngineId>>, GraphError> = workers
             .par_iter_mut()
-            .map(|local_work| {
-                discover_local_neighbors(graph, local_work, TraversalOrder::BreadthFirst)
+            .enumerate()
+            .map(|(worker_index, local_work)| {
+                discover_local_neighbors(
+                    graph,
+                    local_work,
+                    TraversalOrder::BreadthFirst,
+                    worker_index,
+                    worker_count,
+                )
             })
             .collect();
 
@@ -212,8 +227,15 @@ where
     while workers.iter().any(|worker| !worker.is_empty()) {
         let discovered: Result<Vec<Vec<EngineId>>, GraphError> = workers
             .par_iter_mut()
-            .map(|local_work| {
-                discover_local_neighbors(graph, local_work, TraversalOrder::DepthFirst)
+            .enumerate()
+            .map(|(worker_index, local_work)| {
+                discover_local_neighbors(
+                    graph,
+                    local_work,
+                    TraversalOrder::DepthFirst,
+                    worker_index,
+                    worker_count,
+                )
             })
             .collect();
 
@@ -302,9 +324,35 @@ mod tests {
         local_work.register(second);
 
         let discovered =
-            discover_local_neighbors(&graph, &mut local_work, TraversalOrder::BreadthFirst)
+            discover_local_neighbors(&graph, &mut local_work, TraversalOrder::BreadthFirst, 0, 1)
                 .unwrap();
 
         assert_eq!(discovered, vec![shared, first_only, second_only]);
+    }
+
+    #[test]
+    fn local_discovery_skips_neighbors_already_visited_by_owner() {
+        let start = EngineId::from_u128(10);
+        let visited_neighbor = EngineId::from_u128(11);
+        let new_neighbor = EngineId::from_u128(12);
+        let graph = MockGraph {
+            start_node: start,
+            adjacencies: HashMap::from([
+                (
+                    start,
+                    adjacency(vec![visited_neighbor, new_neighbor, visited_neighbor]),
+                ),
+                (visited_neighbor, adjacency(Vec::new())),
+            ]),
+        };
+        let mut local_work = LocalWork::new();
+        local_work.register(start);
+        local_work.register(visited_neighbor);
+
+        let discovered =
+            discover_local_neighbors(&graph, &mut local_work, TraversalOrder::BreadthFirst, 0, 1)
+                .unwrap();
+
+        assert_eq!(discovered, vec![new_neighbor]);
     }
 }
