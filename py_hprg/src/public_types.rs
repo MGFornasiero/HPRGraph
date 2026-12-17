@@ -293,26 +293,48 @@ impl Node {
 
 #[pymethods]
 impl Node {
+    // -------------------------------------------------------------------------
+    // Constructor
+    // -------------------------------------------------------------------------
     #[new]
-    #[pyo3(signature = (id, name = None, properties = None))]
+    #[pyo3(signature = (
+        id,
+        name = None,
+        weight = None,
+        capacity = None,
+        cost = None,
+        properties = None
+    ))]
     fn new(
         id: String,
         name: Option<String>,
+        weight: Option<f64>,
+        capacity: Option<f64>,
+        cost: Option<f64>,
         properties: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let mut inner = CoreNode::new(id);
 
         inner.name = name;
+        inner.weight = weight;
+        inner.capacity = capacity;
+        inner.cost = cost;
         inner.properties = properties_from_python(properties)?;
 
         Ok(Self { inner })
     }
 
+    // -------------------------------------------------------------------------
+    // ID
+    // -------------------------------------------------------------------------
     #[getter]
     fn id(&self) -> String {
         self.inner.id.clone()
     }
 
+    // -------------------------------------------------------------------------
+    // Name
+    // -------------------------------------------------------------------------
     #[getter]
     fn name(&self) -> Option<String> {
         self.inner.name.clone()
@@ -323,9 +345,57 @@ impl Node {
         self.inner.name = value;
     }
 
+    // -------------------------------------------------------------------------
+    // Weight
+    // -------------------------------------------------------------------------
     #[getter]
-    fn properties(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
-        properties_to_python(py, &self.inner.properties)
+    fn weight(&self) -> Option<f64> {
+        self.inner.weight
+    }
+
+    #[setter]
+    fn set_weight(&mut self, value: Option<f64>) {
+        self.inner.weight = value;
+    }
+
+    // -------------------------------------------------------------------------
+    // Capacity
+    // -------------------------------------------------------------------------
+    #[getter]
+    fn capacity(&self) -> Option<f64> {
+        self.inner.capacity
+    }
+
+    #[setter]
+    fn set_capacity(&mut self, value: Option<f64>) {
+        self.inner.capacity = value;
+    }
+
+    // -------------------------------------------------------------------------
+    // Cost
+    // -------------------------------------------------------------------------
+    #[getter]
+    fn cost(&self) -> Option<f64> {
+        self.inner.cost
+    }
+
+    #[setter]
+    fn set_cost(&mut self, value: Option<f64>) {
+        self.inner.cost = value;
+    }
+
+    // -------------------------------------------------------------------------
+    // Properties
+    // -------------------------------------------------------------------------
+    #[getter]
+    fn properties(
+        &self,
+        py: Python<'_>,
+    ) -> PyResult<Py<PyAny>> {
+        properties_to_python(
+            py,
+            &self.inner.properties,
+        )
     }
 
     #[setter]
@@ -333,10 +403,15 @@ impl Node {
         &mut self,
         value: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
-        self.inner.properties = properties_from_python(Some(value))?;
+        self.inner.properties =
+            properties_from_python(Some(value))?;
+
         Ok(())
     }
 
+    // -------------------------------------------------------------------------
+    // Representation
+    // -------------------------------------------------------------------------
     fn __repr__(&self) -> String {
         self.inner.to_string()
     }
