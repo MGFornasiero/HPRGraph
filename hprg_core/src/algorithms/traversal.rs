@@ -4,6 +4,17 @@ use rayon::prelude::*;
 
 use super::shared::{LocalWork, node_partition};
 
+use dashmap::DashSet;
+use crossbeam_queue::SegQueue;
+use rayon::ThreadPoolBuilder;
+use std::sync::Mutex;
+
+use super::shared::{
+    PipelineCoordinator,
+    PipelineEvent,
+    PipelineState,
+};
+
 #[derive(Clone, Copy)]
 enum TraversalOrder {
     BreadthFirst,
@@ -56,24 +67,18 @@ where
     Ok(discovered)
 }
 
-/// Performs a parallel breadth-first traversal using Rayon.
+/// Performs a parallel graph traversal using a shared concurrent queue.
 ///
-/// Each logical worker owns an independent LocalWork containing:
-/// - the set of visited nodes;
-/// - the queue of nodes waiting for processing.
+/// Workers dynamically acquire nodes from a shared SegQueue.
+/// A shared DashSet guarantees that each node is explored at most once.
 ///
-/// Nodes are assigned to logical workers through node_partition().
+/// The existing PipelineCoordinator manages outstanding work and
+/// determines when the traversal can terminate.
 ///
-/// Rayon distributes the computational work across its thread pool.
-/// Logical workers are not permanently bound to physical threads.
+/// This is a parallel reachability traversal. It does not guarantee
+/// strict breadth-first level ordering.
 ///
-/// The traversal proceeds through synchronized BFS levels:
-/// 1. Each worker processes its current frontier.
-/// 2. Discovered neighbors are collected locally and deduplicated.
-/// 3. The coordinator routes them to their owning workers.
-/// 4. Newly registered nodes form the next frontier.
-///
-/// Returns the EngineIds of all discovered nodes.
+/// Returns the EngineIds of all reachable nodes.
 pub fn basic_bfs<G>(
     graph: &G,
     start_external_id: &str,
@@ -82,87 +87,206 @@ pub fn basic_bfs<G>(
 where
     G: GraphNodeLookup + GraphAdjacency + Sync,
 {
-    // ---------------------------------------------------------------------
+    // -------------------------------------------------------------
     // 1. Validate worker count
-    // ---------------------------------------------------------------------
+    // -------------------------------------------------------------
 
     if worker_count == 0 {
         return Err(GraphError::ParallelWorkerZero);
     }
 
-    // ---------------------------------------------------------------------
+    // -------------------------------------------------------------
     // 2. Resolve starting node
-    // ---------------------------------------------------------------------
+    // -------------------------------------------------------------
 
     let start_node_id = graph.resolve_node(start_external_id)?;
 
-    // ---------------------------------------------------------------------
-    // 3. Initialize logical workers
-    // ---------------------------------------------------------------------
+    // -------------------------------------------------------------
+    // 3. Shared traversal structures
+    // -------------------------------------------------------------
 
-    let mut workers: Vec<LocalWork> = (0..worker_count).map(|_| LocalWork::new()).collect();
+    let visited = DashSet::<EngineId>::new();
+    let queue = SegQueue::<EngineId>::new();
 
-    let start_owner = node_partition(&start_node_id, worker_count);
+    // The coordinator is shared, but only one worker can update
+    // its state at a time.
+    //
+    // Queue acquisition and coordinator accounting are performed
+    // in the same critical section to preserve termination safety.
 
-    workers[start_owner].register(start_node_id);
+    let coordinator = Mutex::new(PipelineCoordinator::new());
 
-    let mut visited_nodes = vec![start_node_id];
+    // -------------------------------------------------------------
+    // 4. Initialize scheduler
+    // -------------------------------------------------------------
 
-    // ---------------------------------------------------------------------
-    // 4. Process synchronized BFS frontiers
-    // ---------------------------------------------------------------------
+    {
+        let mut state = coordinator
+            .lock()
+            .map_err(|_| GraphError::GenericError)?;
 
-    while workers.iter().any(|worker| !worker.is_empty()) {
-        // Each logical worker processes its own current frontier.
-        //
-        // Rayon schedules these tasks dynamically across the available
-        // physical threads.
-        //
-        // No synchronization is required inside LocalWork because each
-        // parallel task receives exclusive mutable access to its worker.
+        queue.push(start_node_id);
 
-        let discovered: Result<Vec<Vec<EngineId>>, GraphError> = workers
-            .par_iter_mut()
-            .enumerate()
-            .map(|(worker_index, local_work)| {
-                discover_local_neighbors(
-                    graph,
-                    local_work,
-                    TraversalOrder::BreadthFirst,
-                    worker_index,
-                    worker_count,
-                )
-            })
-            .collect();
-
-        let discovered = discovered?;
-
-        // -----------------------------------------------------------------
-        // 5. Route discovered nodes to their owning logical workers
-        // -----------------------------------------------------------------
-
-        for worker_results in discovered {
-            for node_id in worker_results {
-                let owner = node_partition(&node_id, worker_count);
-
-                // Only the owning LocalWork updates its visited set.
-                //
-                // register() returns true only when the node is new.
-                // The node is simultaneously marked visited and queued
-                // for the next BFS level.
-
-                if workers[owner].register(node_id) {
-                    visited_nodes.push(node_id);
-                }
-            }
-        }
+        state.process_event(
+            PipelineEvent::NodesScheduled { count: 1 },
+        )?;
     }
 
-    // ---------------------------------------------------------------------
-    // 6. Return all discovered nodes
-    // ---------------------------------------------------------------------
+    // -------------------------------------------------------------
+    // 5. Initialize Rayon thread pool
+    // -------------------------------------------------------------
 
-    Ok(visited_nodes)
+    let pool = ThreadPoolBuilder::new()
+        .num_threads(worker_count)
+        .build()
+        .map_err(|_| GraphError::GenericError)?;
+
+    // -------------------------------------------------------------
+    // 6. Parallel traversal
+    // -------------------------------------------------------------
+
+    pool.install(|| {
+        (0..worker_count)
+            .into_par_iter()
+            .try_for_each(|_| -> Result<(), GraphError> {
+
+                loop {
+
+                    // -------------------------------------------------
+                    // 6.1 Acquire work
+                    // -------------------------------------------------
+
+                    let node_id = {
+                        let mut state = coordinator
+                            .lock()
+                            .map_err(|_| GraphError::GenericError)?;
+
+                        if matches!(
+                            state.state(),
+                            PipelineState::Completed
+                                | PipelineState::Failed
+                        ) {
+                            return Ok(());
+                        }
+
+                        match queue.pop() {
+                            Some(node_id) => {
+
+                                state.process_event(
+                                    PipelineEvent::ExplorationStarted {
+                                        count: 1,
+                                    },
+                                )?;
+
+                                Some(node_id)
+                            }
+
+                            None => {
+
+                                // The queue is empty, but other workers
+                                // may still be exploring nodes.
+                                //
+                                // Only the existing coordinator can
+                                // confirm that all work is finished.
+
+                                if state.state()
+                                    == PipelineState::ReadyToComplete
+                                {
+                                    state.confirm_completion()?;
+                                    return Ok(());
+                                }
+
+                                None
+                            }
+                        }
+                    };
+
+                    let Some(node_id) = node_id else {
+                        std::thread::yield_now();
+                        continue;
+                    };
+
+                    // -------------------------------------------------
+                    // 6.2 Check visited
+                    // -------------------------------------------------
+
+                    let is_new = visited.insert(node_id);
+
+                    // -------------------------------------------------
+                    // 6.3 Explore node
+                    // -------------------------------------------------
+
+                    let exploration_result = (|| -> Result<(), GraphError> {
+
+                        if !is_new {
+                            return Ok(());
+                        }
+
+                        if let Some(adjacency) =
+                            graph.get_adjacency_view(&node_id)?
+                        {
+                            for neighbor_id in
+                                adjacency.outgoing_neighbors.iter().copied()
+                            {
+                                // Register new pending work and enqueue
+                                // the node in the same critical section.
+                                //
+                                // No local deduplication is performed.
+
+                                let mut state = coordinator
+                                    .lock()
+                                    .map_err(|_| GraphError::GenericError)?;
+
+                                state.process_event(
+                                    PipelineEvent::NodesScheduled {
+                                        count: 1,
+                                    },
+                                )?;
+
+                                queue.push(neighbor_id);
+                            }
+                        }
+
+                        Ok(())
+                    })();
+
+                    // -------------------------------------------------
+                    // 6.4 Report exploration completion
+                    // -------------------------------------------------
+
+                    let mut state = coordinator
+                        .lock()
+                        .map_err(|_| GraphError::GenericError)?;
+
+                    if let Err(error) = exploration_result {
+
+                        state.process_event(
+                            PipelineEvent::Failed {
+                                error,
+                            },
+                        )?;
+
+                        return Err(GraphError::GenericError);
+                    }
+
+                    state.process_event(
+                        PipelineEvent::ExplorationCompleted {
+                            count: 1,
+                        },
+                    )?;
+                }
+            })
+    })?;
+
+    // -------------------------------------------------------------
+    // 7. Return visited nodes
+    // -------------------------------------------------------------
+
+    Ok(
+        visited
+            .into_iter()
+            .collect()
+    )
 }
 
 // DFS

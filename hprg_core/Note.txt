@@ -1,56 +1,6 @@
-
-Nodi	Archi	    BFS speedup	DFS speedup
-100	    7.437	    0,258×	    1,085×
-1.000	749.332	    0,696×	    25,46×
-5.000	18.748.259	0,473×	    91,53×
-
-
-
-2. Un indizio importante: BFS e DFS impiegano praticamente lo stesso tempo
-
-A 5.000 nodi:
-
-BFS: 182,94 ms
-DFS: 183,15 ms
-
-Questa somiglianza è significativa.
-
-Nel codice attuale entrambe utilizzano:
-
-LocalWork;
-AHashSet<EngineId> per visited;
-get_adjacency_view;
-iter_outgoing_links;
-raccolta dei candidati;
-redistribuzione ai worker.
-
-La mia ipotesi principale si sposta quindi sul costo comune di attraversamento e raccolta dei vicini, piuttosto che sulla sola gestione della frontiera BFS.
-
-In un grafo così denso, il costo potrebbe essere dominato dall'elaborazione di milioni di riferimenti, indipendentemente dall'ordine BFS o DFS.
-
-
-discovered_set viene ricreato a ogni livello
-Per BFS, questo accade a ogni frontiera.
-
-Il set viene utilizzato per eliminare i duplicati soltanto all'interno della chiamata corrente, ma non conosce i nodi già visitati nelle frontiere precedenti.
-
-
-La BFS è obbligata a rispettare i livelli, mentre la DFS può processare tutti gli elementi locali disponibili nella stessa chiamat
-
-Rayon
-  ↓
-discovered_set
-  ↓
-discovered Vec
-  ↓
-coordinatore
-  ↓
-visited
-  ↓
-nuova frontiera
-
-Possibilità:
-
-LocalWork mantiene già l'insieme dei nodi visitati.
-
-Potremmo aggiungere una fase di controllo prima di inserire in discovered_set, ma soltanto per i nodi appartenenti al worker corrente..
+Bechmark: 
+- has connection
+* triangle counting
+- common neighbour query
+* Subgraph maching
+- Motif detection
